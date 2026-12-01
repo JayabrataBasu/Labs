@@ -94,10 +94,10 @@ A → B → C → D (starts) → F (studio core) → E → F (finish) → D repo
 - [x] Phase A: world mechanisms (leak, release_to, requirements, founders, three new worlds)
 - [x] Phase B: observer, counterfactual
 - [x] Phase C: analysis and construct-check gate
-- [ ] Phase D: benchmark, exploration, N3 calibration, literature, registered RQ1, report
+- [x] Phase D: benchmark, exploration, N3 calibration, literature, registered RQ1, report
 - [x] Phase E: containment
-- [ ] Phase F: studio, HTML report, README, ODD, binaries
-- [ ] Phase G: bug-sweep handoff
+- [x] Phase F: studio, HTML report, README, ODD, binaries
+- [x] Phase G: bug-sweep handoff
 
 ### Rulings and findings
 - A: first Black Queen parameters starved every population (yield 1/2); yield is now 3/4. Untuned.
@@ -110,9 +110,6 @@ A → B → C → D (starts) → F (studio core) → E → F (finish) → D repo
 - D (2026-11-26): exploration rounds 1-2 used a flawed world and measure (DR-024); do not cite their dependence numbers. After the fix the construct check passes again (positive control dependent 1.00, complementary 1; negative 0, 0).
 
 ## Resume here
-1. Confirm CI is green on branch `studio` (`gh run list --branch studio`), then merge to `master`.
-2. Round 3 (last exploratory) was started detached into `runs/explore3/` (log.txt; specs `experiments/explore-3-*.toml`).
-3. Write `docs/experiments/EXPLORATION.md` (rounds 1-3), freeze the RQ1 spec with seeds >= 1000, run, write RQ1-REPORT.md.
-   Prior work: Wang et al. 2021 (PMC8115099), Meijer et al. 2020 (PMC7391776), Pande et al. 2016 (PMC5029186),
-   Germerodt et al. 2016 (PMC4912067). Abstracts only were read; claim no novelty.
-4. Write `docs/BUG-SWEEP.md`; README steps from a clean clone; Firefox check.
+All phases are done (RQ1 report: `docs/experiments/RQ1-REPORT.md`, 2026-12-01). Next is the independent bug
+sweep, starting from `docs/BUG-SWEEP.md`. Deviation from Phase D: the planned H2 (coalition persistence) was
+replaced by partner association because both group detectors failed their check.

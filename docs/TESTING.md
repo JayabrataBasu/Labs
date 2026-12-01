@@ -51,6 +51,7 @@ rules; several first drafts passed regardless of the behaviour and were rewritte
 | Command-line report rounded fractions to zero; an experiment spec had been committed empty | Following the README; loading every spec |
 | Studio charts could stop short of the last tick; the page stayed blank until a first request returned | Browser check in Firefox |
 | Analysis of well-mixed worlds ran the machine out of memory | The exploratory sweep itself |
+| Leaked dependence is zero by construction in the symmetric neutral arm (no registered test uses it) | Reading the registered results |
 
 ## Instrument verification
 
@@ -61,7 +62,10 @@ construction: they show it does not invent exchange, not that it attributes mixe
 
 ## Output verification and sensitivity
 
-Only exploratory sweeps so far (`docs/experiments/EXPLORATION.md`). No parameter was fitted to data.
+Registered RQ1 (two worlds, five arms, 30 seeds) and a 2 x 2 x 2 sensitivity design:
+`docs/experiments/RQ1-REPORT.md`. One direction (H4, Black Queen world) was not stable across the sensitivity
+cells. A fresh build of the registration commit replayed one registered run per world to the same state hash on
+the same machine. Exploration is logged in `docs/experiments/EXPLORATION.md`. No parameter was fitted to data.
 
 ## Corroboration
 

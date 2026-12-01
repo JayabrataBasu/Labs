@@ -1,0 +1,39 @@
+# EXPLORATORY (RQ1b): does fitness differ between host-plus-guests units more than a random grouping
+# of the same entities would give, and does that depend on exchange and inheritance of guests?
+# Short runs, because guests become rare in this world well before tick 5000.
+name = "rq1b-containment-explore"
+base_config = "../configs/containment.toml"
+ticks = 1000
+series_every = 50
+threads = 1
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+primary_outcome = "host_fitness_between_excess"
+aim = "Describe the share of fitness variance lying between hosts, against its chance expectation, in the intact world and two nulls."
+estimand = "Per arm, the distribution over seeds of the excess between-host share averaged over the observed windows."
+analysis_plan = "Exploratory: no inference. Windows cover ticks 840 to 1000."
+
+[observe]
+window = 20
+count = 8
+flux_radius = 1
+contact_radius = 0
+min_share = 0.05
+min_fraction = 0.05
+permutations = 20
+shuffle_seed = 1
+counterfactual_pairs = 0
+counterfactual_ticks = 100
+max_flux_pairs = 0
+keep_raw = false
+
+[[arms]]
+name = "intact"
+transforms = []
+
+[[arms]]
+name = "no_sharing"
+transforms = [{ name = "null.no_sharing" }]
+
+[[arms]]
+name = "random_partition"
+transforms = [{ name = "null.random_partition" }]

@@ -64,6 +64,8 @@ challenging:
 - An experiment spec had been committed empty. Found by loading every spec.
 - Arm and sweep names could place results outside the results folder.
 - A report test used a folder name Windows forbids. Found by CI.
+- Open, not fixed: `dependent_fraction_leaked` is 0 by construction in the symmetric neutral arm, because only
+  division needs those products. No registered test uses it, and reports do not flag it.
 - Studio charts could stop short of the last tick (redraw throttle dropped the final draw). Found in Firefox.
 - Analysing a well-mixed world needed over 9 GB per run (43.5 million donor-taker pairs in one window);
   the out-of-memory killer ended a sweep. `max_flux_pairs` now bounds it. Found by running the sweep.
@@ -79,3 +81,5 @@ challenging:
 - Not tested: Safari, macOS and Windows browsers, small screens, screen readers. No automated browser tests.
 - Not tested: worlds far larger than 512 × 512 or genomes near the 4096-gene limit.
 - Performance measured on one laptop.
+- `docs/experiments/RQ1-REPORT.md` is provisional until this sweep is done. A fix that changes a measure or a
+  rule means rerunning the registered experiments under a new registration.
