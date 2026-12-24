@@ -101,9 +101,10 @@ capacity, world size and run length were not varied in the registered design.
   (`CONSTRUCT-CHECK.md`), so the planned hypothesis about coalition persistence was replaced by H2.
 - Who fed whom: flux measures were switched off (`max_flux_pairs = 0`), and no counterfactual forks ran.
 - Equilibrium or dynamics: only ticks 9,840 to 10,000 enter each run's value.
-- **One measure is fixed by construction in one arm:** in the symmetric N3 arm, dependence on B and C is 0
+- **One measure was fixed by construction in one arm:** in the symmetric N3 arm, dependence on B and C is 0
   because only division needs them and N3 replaces division. No test uses it (H3 uses `lacking_leaked`,
-  which does not depend on need). Do not read that column.
+  which does not depend on need). Analysis code now reports it as missing, but the data files here predate
+  that change and still show 0 for that arm (`dependent_fraction_leaked`, `complementary`); do not read them.
 
 ## Containment (RQ1b, exploratory, seeds 1 to 10, ticks 840 to 1,000)
 

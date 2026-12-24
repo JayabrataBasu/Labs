@@ -64,8 +64,10 @@ challenging:
 - An experiment spec had been committed empty. Found by loading every spec.
 - Arm and sweep names could place results outside the results folder.
 - A report test used a folder name Windows forbids. Found by CI.
-- Open, not fixed: `dependent_fraction_leaked` is 0 by construction in the symmetric neutral arm, because only
-  division needs those products. No registered test uses it, and reports do not flag it.
+- `dependent_fraction_leaked` and `complementary` were 0 by construction in the symmetric neutral arm, because only
+  division needed those products. Now missing when no leaked product is needed or consumed
+  (`capability.summary`, test `test_leaked_dependence_is_not_defined...`). The registered result files predate
+  the fix and still show 0 there; no registered test used it.
 - Studio charts could stop short of the last tick (redraw throttle dropped the final draw). Found in Firefox.
 - Analysing a well-mixed world needed over 9 GB per run (43.5 million donor-taker pairs in one window);
   the out-of-memory killer ended a sweep. `max_flux_pairs` now bounds it. Found by running the sweep.

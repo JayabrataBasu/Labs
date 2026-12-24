@@ -110,12 +110,16 @@ def summary(genomes, chemistry, min_fraction):
         for p in deps.intersection(leaked):
             for q in built - {p}:
                 sides[(p, q)] = sides.get((p, q), 0) + 1
+    # Dependence on a product nothing in the world needs or consumes is zero by construction (a neutral world
+    # drops division and starvation), so report it as missing rather than as a measured zero.
+    used = chemistry.needs | {a for a, _, _ in chemistry.reactions}
+    defined = any(p in used for p in leaked)
     out = {"dependent_fraction": any_dependent / n if n else 0.0,
-           "dependent_fraction_leaked": any_leaked / n if n else 0.0,
+           "dependent_fraction_leaked": (any_leaked / n if n else 0.0) if defined else None,
            "lacking_leaked": lacking / n if n else 0.0}
     for p in counts:
         out[f"dependent_on_{p}"] = counts[p] / n if n else 0.0
         out[f"builds_{p}"] = built_by[p] / n if n else 0.0
-    out["complementary"] = int(n > 0 and any(
+    out["complementary"] = None if not defined else int(n > 0 and any(
         count / n >= min_fraction and sides.get((q, p), 0) / n >= min_fraction for (p, q), count in sides.items()))
     return out

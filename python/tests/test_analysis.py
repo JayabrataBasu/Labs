@@ -80,6 +80,18 @@ class Capability(unittest.TestCase):
         mixed = capability.summary([genome(FULL)] * 8 + [genome(NEEDS_B), genome(NEEDS_F)], CHEM, 0.05)
         self.assertEqual((mixed["dependent_fraction"], mixed["dependent_fraction_leaked"], mixed["dependent_on_1"]), (0.2, 0.1, 0.1))
 
+    def test_leaked_dependence_is_not_defined_when_nothing_uses_a_leaked_product(self):
+        # A neutral world has no division or starvation need and no reaction consumes B or C, so dependence on them
+        # is zero by construction and must read as missing, not as zero.
+        world = capability.Chemistry(reactions=((A, E, 0), (A, B, 200000), (A, C, 200000)), needs=frozenset({E}), primary=frozenset({A}))
+        s = capability.summary([genome(FULL)] * 4, world, 0.05)
+        self.assertIsNone(s["dependent_fraction_leaked"])
+        self.assertIsNone(s["complementary"])
+        self.assertEqual(s["lacking_leaked"], 0.0)  # whether B and C are built does not depend on need
+        # One leaked product that something uses makes the measure defined again.
+        used = world._replace(needs=frozenset({E, B}))
+        self.assertEqual(capability.summary([genome(FULL)] * 4, used, 0.05)["dependent_fraction_leaked"], 0.0)
+
     def test_summary_and_complementary_coexistence(self):
         pop = [genome(FULL)] * 6 + [genome(NEEDS_B)] * 2 + [genome(NEEDS_C)] * 2
         s = capability.summary(pop, CHEM, min_fraction=0.1)
