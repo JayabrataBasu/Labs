@@ -80,10 +80,12 @@ registered seeds; results folders could be reused and old observation windows we
 runs; registered runs did not require the spec and its record to be committed; the tie tolerance of the permutation test was
 absolute; an extinct population scored 0; undefined hypotheses left the Holm family; exploratory test sections were titled
 "Registered"; the symmetric world had no CI replay pin. Synergy now uses control pairs and several horizons.
-Not fixed: a stalled request blocks the studio (`edit.rs:read_json`); "step" is banked while running (`live.rs`); TOML output of
-non-BMP characters; a guest leaving its host does not decrement the host's guest count in the partition rule (the count is only
-used within the same tick); `null.neutral` disables `containment.partition`; ODD says a removed entity's stocks go to a living
-host first, but `recycle = false` dissipates them; `git_dirty` is recorded, not enforced.
+Minor findings, resolved 2027-01-01:
+- **Stalled request blocked the studio and the editor.** Reproduced only with a chunked body (tiny_http holds back a request with a declared length until it is complete). Fixed: POST bodies are read on their own thread with a 2-second deadline (`edit::intake`). Test `a_stalled_upload_does_not_block_other_requests` failed before the fix.
+- **"Step" was banked while running**, giving a free tick after the next pause. Fixed: a step counts only while paused. Unit tests in `live.rs`.
+- **TOML output of characters above U+FFFF** (Python `toml_out`) wrote surrogate pairs that TOML rejects, and left DEL bare. Fixed, with a round-trip test. The Rust editor's writer was not affected (a regression test was added).
+- **ODD said a removed entity's stocks go to a living host first even with `recycle = false`.** The code dissipates them. The code is right and tested; ODD corrected.
+- **Not changed, deliberately:** the partition rule does not decrement the old host's guest count within one tick, so the `max_guests` cap is slightly conservative there. Changing it would alter registered containment runs and their replay pins, for a small effect; it needs a new rule version and a new registration if ever wanted. `null.neutral` keeps `containment.partition`, which is then inert because N3 has no division events (by design). `git_dirty` stays recorded, not enforced: registered runs do require the spec and its frozen record to be committed, and the binary's hash is recorded.
 
 ## Known gaps
 

@@ -109,8 +109,8 @@ Amounts are integers; divisions round down. "ppm" means parts per million, compa
 (one identity changes: resource, output, sensed resource, or kind among `kinds`); `duplicate`
 (suppressed at `max_genes`). Exact order and draws: `crates/lab-rules/src/mutation.rs`.
 
-**Removal.** A removed entity's stocks go to its living host, otherwise to its site if the removing
-rule says `recycle = true`, otherwise out of the system. Guests of a removed host become free.
+**Removal.** With `recycle = true` a removed entity's stocks go to its living host, otherwise to its site. With
+`recycle = false` they leave the system (dissipate), even if it had a living host. Guests of a removed host become free.
 
 ## Analysis (not part of the model)
 

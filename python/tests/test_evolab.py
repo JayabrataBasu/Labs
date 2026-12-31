@@ -29,6 +29,11 @@ class TomlWriter(unittest.TestCase):
         cfg = {"name": 'a "quoted"\\name'}
         self.assertEqual(tomllib.loads(toml_out.dumps(cfg)), cfg)
 
+    def test_characters_above_the_basic_plane_and_control_characters_roundtrip(self):
+        # JSON writes U+1F642 as a surrogate pair, which TOML rejects; DEL must be escaped in TOML.
+        cfg = {"name": "x\U0001F642y\x7f\t\u00e9", "t": {"k\U0001F642": "v"}}
+        self.assertEqual(tomllib.loads(toml_out.dumps(cfg)), cfg)
+
 
 class Transforms(unittest.TestCase):
     def rule(self, cfg, id_):

@@ -191,3 +191,42 @@ fn port_in_use_is_clean_error() {
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains(&format!("port {port}")) && !stderr.contains("panicked"), "{stderr}");
 }
+
+#[test]
+fn a_stalled_upload_does_not_block_other_requests() {
+    let dir = scratch("stall");
+    let file = dir.join("w.toml");
+    std::fs::copy(CROSSFEED, &file).unwrap();
+    let ed = start(&file);
+    // A chunked body that starts and never ends (tiny_http holds back a request with a declared length until it is complete,
+    // but hands over a chunked one as soon as its headers arrive).
+    let mut stalled = TcpStream::connect(("127.0.0.1", ed.1)).unwrap();
+    write!(stalled, "POST /save HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n5\r\n{{\"a\":", ed.1).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    let started = Instant::now();
+    let (status, _) = request(ed.1, "GET", "/catalog", None, &format!("127.0.0.1:{}", ed.1), "").expect("a stalled upload must not block the server");
+    assert_eq!(status, 200);
+    assert!(started.elapsed() < Duration::from_secs(4), "answered only after {:?}", started.elapsed());
+    drop(stalled);
+}
+
+#[test]
+fn names_outside_the_basic_plane_survive_a_save() {
+    let dir = scratch("astral");
+    let file = dir.join("w.toml");
+    std::fs::copy(CROSSFEED, &file).unwrap();
+    let ed = start(&file);
+    let (_, body) = get(ed.1, "/config");
+    let cfg: serde_json::Value = serde_json::from_str(&body).unwrap();
+    let first = cfg["world"]["resources"][0].as_str().unwrap().to_string();
+    let renamed = cfg.to_string().replace(&format!("\"{first}\""), "\"A\u{1F642}\"");
+    let (status, reply) = save(ed.1, &renamed);
+    // Either refused with a clear error, or saved as TOML that parses back to the same name.
+    if status == 200 {
+        let text = std::fs::read_to_string(&file).unwrap();
+        let (back, _) = lab_core::config::parse(&text).expect("saved file must parse");
+        assert_eq!(back.world.resources[0], "A\u{1F642}");
+    } else {
+        assert_eq!(status, 400, "{reply}");
+    }
+}

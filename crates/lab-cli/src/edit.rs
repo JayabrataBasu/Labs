@@ -40,7 +40,9 @@ pub fn edit(config_path: &Path, port: u16) -> Result<(), LabError> {
     eprintln!("press Ctrl-C to stop");
     loop {
         if let Ok(Some(request)) = server.recv_timeout(Duration::from_millis(200)) {
-            handle(request, config_path, port);
+            if let Some((request, body)) = intake(request) {
+                handle(request, &body, config_path, port);
+            }
         }
     }
 }
@@ -74,20 +76,36 @@ pub fn host_ok(request: &Request, port: u16) -> bool {
 
 /// The JSON body of a POST. A cross-origin page cannot send application/json without a preflight,
 /// which these servers never grant.
-pub fn read_json(request: &mut Request) -> Result<serde_json::Value, Reply> {
+/// How long a client may take to send a request body before the request is abandoned.
+const BODY_DEADLINE: Duration = Duration::from_secs(2);
+
+/// Reads a POST body on its own thread so that a client that stalls cannot block the server. A request
+/// whose body does not arrive within the deadline is dropped (its thread ends when the client goes away).
+/// Other methods pass through with an empty body.
+pub fn intake(request: Request) -> Option<(Request, Vec<u8>)> {
+    if *request.method() != Method::Post || request.body_length().is_some_and(|n| n > MAX_BODY) {
+        return Some((request, Vec::new()));
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut request = request;
+        let mut body = Vec::new();
+        let _ = request.as_reader().take(MAX_BODY as u64 + 1).read_to_end(&mut body);
+        let _ = tx.send((request, body));
+    });
+    rx.recv_timeout(BODY_DEADLINE).ok()
+}
+
+/// The JSON body of a request already read by [`intake`].
+pub fn read_json(request: &Request, body: &[u8]) -> Result<serde_json::Value, Reply> {
     let is_json = request.headers().iter().any(|h| h.field.equiv("Content-Type") && h.value.as_str().starts_with("application/json"));
     if !is_json {
         return Err(error(415, "expected application/json"));
     }
-    if request.body_length().is_some_and(|n| n > MAX_BODY) {
+    if request.body_length().is_some_and(|n| n > MAX_BODY) || body.len() > MAX_BODY {
         return Err(error(413, "request body too large"));
     }
-    let mut body = Vec::new();
-    request.as_reader().take(MAX_BODY as u64 + 1).read_to_end(&mut body).map_err(|e| error(400, e))?;
-    if body.len() > MAX_BODY {
-        return Err(error(413, "request body too large"));
-    }
-    serde_json::from_slice(&body).map_err(|e| error(400, e))
+    serde_json::from_slice(body).map_err(|e| error(400, e))
 }
 
 pub fn config_response(path: &Path) -> Reply {
@@ -109,8 +127,8 @@ pub fn catalog_response() -> Reply {
     json_response(200, serde_json::Value::Array(rules))
 }
 
-pub fn save_response(request: &mut Request, config_path: &Path) -> Reply {
-    let value = match read_json(request) {
+pub fn save_response(request: &Request, body: &[u8], config_path: &Path) -> Reply {
+    let value = match read_json(request, body) {
         Ok(value) => value,
         Err(reply) => return reply,
     };
@@ -120,7 +138,7 @@ pub fn save_response(request: &mut Request, config_path: &Path) -> Reply {
     }
 }
 
-pub fn handle(mut request: Request, config_path: &Path, port: u16) {
+pub fn handle(request: Request, body: &[u8], config_path: &Path, port: u16) {
     // Refuse requests whose Host header is not this local server (guards against DNS rebinding).
     if !host_ok(&request, port) {
         let _ = request.respond(Response::from_string("bad host").with_status_code(403));
@@ -131,7 +149,7 @@ pub fn handle(mut request: Request, config_path: &Path, port: u16) {
         (Method::Get, "/") => html(PAGE),
         (Method::Get, "/config") => config_response(config_path),
         (Method::Get, "/catalog") => catalog_response(),
-        (Method::Post, "/save") => save_response(&mut request, config_path),
+        (Method::Post, "/save") => save_response(&request, body, config_path),
         _ => Response::from_string("not found").with_status_code(404),
     };
     let _ = request.respond(response.with_header(header("Cache-Control", "no-store")));

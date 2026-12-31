@@ -45,9 +45,11 @@ pub fn serve(port: u16, folders: Folders, python_bin: String) -> Result<(), LabE
     eprintln!("press Ctrl-C to stop");
     let mut studio = Studio { folders, live: None, experiments: experiments::Runner::new(python_bin) };
     loop {
-        if let Ok(Some(mut request)) = server.recv_timeout(Duration::from_millis(100)) {
-            let reply = if edit::host_ok(&request, port) { route(&mut studio, &mut request) } else { error(403, "bad host") };
-            let _ = request.respond(reply.with_header(header("Cache-Control", "no-store")));
+        if let Ok(Some(request)) = server.recv_timeout(Duration::from_millis(100)) {
+            if let Some((request, body)) = edit::intake(request) {
+                let reply = if edit::host_ok(&request, port) { route(&mut studio, &request, &body) } else { error(403, "bad host") };
+                let _ = request.respond(reply.with_header(header("Cache-Control", "no-store")));
+            }
         }
         studio.experiments.poll();
     }
@@ -88,7 +90,7 @@ fn named_toml(folder: &Path, name: Option<&str>) -> Result<PathBuf, Reply> {
     }
 }
 
-fn route(studio: &mut Studio, request: &mut Request) -> Reply {
+fn route(studio: &mut Studio, request: &Request, raw: &[u8]) -> Reply {
     let url = request.url().to_string();
     let (path, query) = url.split_once('?').unwrap_or((&url, ""));
     let post = *request.method() == Method::Post;
@@ -98,7 +100,7 @@ fn route(studio: &mut Studio, request: &mut Request) -> Reply {
     let body = match (post, path) {
         // Saving a world reads and checks its own body.
         (true, "/save") | (false, _) => Value::Null,
-        (true, _) => match edit::read_json(request) {
+        (true, _) => match edit::read_json(request, raw) {
             Ok(value) => value,
             Err(reply) => return reply,
         },
@@ -109,7 +111,7 @@ fn route(studio: &mut Studio, request: &mut Request) -> Reply {
         (false, "/catalog") => Ok(edit::catalog_response()),
         (false, "/worlds") => Ok(json_response(200, json!(toml_names(&studio.folders.worlds)))),
         (false, "/config") => named_toml(&studio.folders.worlds, param(query, "world")).map(|p| edit::config_response(&p)),
-        (true, "/save") => named_toml(&studio.folders.worlds, param(query, "world")).map(|p| edit::save_response(request, &p)),
+        (true, "/save") => named_toml(&studio.folders.worlds, param(query, "world")).map(|p| edit::save_response(request, raw, &p)),
         (true, "/worlds/copy") => copy_world(&studio.folders.worlds, &body),
         (true, "/run") => session::start(studio, &body),
         (true, "/control") => session::control(studio.live.as_ref(), &body),

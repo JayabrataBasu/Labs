@@ -33,7 +33,7 @@ impl Gate {
         match command {
             "pause" => self.change(|c| c.paused = true),
             "resume" => self.change(|c| (c.paused, c.steps) = (false, 0)),
-            "step" => self.change(|c| c.steps += 1),
+            "step" => self.change(|c| c.steps += u64::from(c.paused)),
             "stop" => self.change(|c| c.stop = true),
             _ => return false,
         }
@@ -76,5 +76,38 @@ impl Gate {
             control.last = Instant::now();
             return true;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    fn waits_within(gate: &Arc<Gate>, ms: u64) -> Option<bool> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let g = Arc::clone(gate);
+        std::thread::spawn(move || {
+            let _ = tx.send(g.wait());
+        });
+        rx.recv_timeout(Duration::from_millis(ms)).ok()
+    }
+
+    #[test]
+    fn a_step_sent_while_running_is_not_kept_for_the_next_pause() {
+        let gate = Arc::new(Gate::new(false));
+        gate.command("step");
+        gate.command("pause");
+        assert_eq!(waits_within(&gate, 300), None, "a paused gate must not let a tick through");
+        gate.command("stop");
+    }
+
+    #[test]
+    fn a_step_sent_while_paused_allows_exactly_one_tick() {
+        let gate = Arc::new(Gate::new(true));
+        gate.command("step");
+        assert_eq!(waits_within(&gate, 2000), Some(true));
+        assert_eq!(waits_within(&gate, 300), None);
+        gate.command("stop");
     }
 }
