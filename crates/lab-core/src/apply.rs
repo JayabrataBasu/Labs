@@ -18,7 +18,8 @@
 //! 7. Deaths and births take effect last, in proposal order. A removed entity returns what
 //!    it holds to its host if it has a living one, else to its site (`recycle`), or dissipates
 //!    it; an entity removed earlier in the same step cannot divide. Guests of a removed host
-//!    become free, and so does the partner of a removed entity.
+//!    become free, and so does the partner of a removed entity. In a joint division (DR-029) both
+//!    parents divide or neither does, and the two offspring are partners from birth.
 //!
 //! Sites therefore never read each other's stocks while a rule is applied, which is what
 //! lets blocks of sites be processed on different threads with identical results.
@@ -41,6 +42,8 @@ struct BlockOut {
     flows: Vec<Flow>,
     containment: Vec<Containment>,
     bonds: Vec<BondChange>,
+    /// (giver, taker, resource, amount) between two entities, if anyone is watching.
+    handovers: Vec<(u64, u64, u16, u64)>,
 }
 
 enum BondChange {
@@ -56,6 +59,7 @@ enum Containment {
 enum Life {
     Remove(u32, bool),
     Spawn(u32, Vec<Gene>),
+    SpawnPair([u32; 2], [Vec<Gene>; 2]),
 }
 
 /// Read-only facts every block needs.
@@ -130,6 +134,7 @@ fn process_block(ctx: &Context, block: Block) -> Result<BlockOut, LabError> {
         flows: Vec::new(),
         containment: Vec::new(),
         bonds: Vec::new(),
+        handovers: Vec::new(),
     };
     let outside = || LabError::Config("a delta's home site lies outside the site range the rule was asked to cover".into());
     // An entity-directed delta is at home in this block if the entity currently sits at one of its sites.
@@ -181,6 +186,18 @@ fn process_block(ctx: &Context, block: Block) -> Result<BlockOut, LabError> {
             Delta::Spawn { parent, ref genome } => {
                 at_home(parent)?;
                 out.life.push(Life::Spawn(parent, genome.clone()));
+            }
+            Delta::SpawnPair { parents, ref genomes } => {
+                at_home(parents[0])?;
+                at_home(parents[1])?;
+                let [a, b] = parents.map(|p| &ctx.entities[p as usize]);
+                if a.site != b.site || a.id == b.id {
+                    return Err(LabError::Config("a joint division needs two entities at the same site".into()));
+                }
+                if a.parent.is_some() || b.parent.is_some() {
+                    return Err(LabError::Config(format!("entities {} and {} cannot divide jointly: both must be free", a.id, b.id)));
+                }
+                out.life.push(Life::SpawnPair(parents, genomes.clone()));
             }
             Delta::Convert { entity, from, to, amount, yield_num, yield_den, leak_ppm, leak_draw, leak_to } => {
                 at_home(entity)?;
@@ -265,6 +282,7 @@ fn process_block(ctx: &Context, block: Block) -> Result<BlockOut, LabError> {
                             match (from, to) {
                                 (Holder::Site(s), Holder::Entity(e)) => out.flows.push(record(e, s, moved, 0)),
                                 (Holder::Entity(e), Holder::Site(s)) => out.flows.push(record(e, s, 0, moved)),
+                                (Holder::Entity(a), Holder::Entity(b)) => out.handovers.push((ctx.entities[a as usize].id, ctx.entities[b as usize].id, resource, moved)),
                                 _ => {}
                             }
                         }
@@ -364,6 +382,10 @@ pub(crate) fn apply_blocks(
     if let Some(seen) = observation.as_deref_mut() {
         for out in &outs {
             seen.extend(&out.flows);
+            for &(from, to, resource, amount) in &out.handovers {
+                let total = seen.handovers.entry((from, to, resource)).or_default();
+                *total = total.saturating_add(amount);
+            }
         }
     }
     for out in &outs {
@@ -441,30 +463,21 @@ pub(crate) fn apply_blocks(
                         state.deaths = state.deaths.checked_add(1).ok_or(LabError::Overflow("death counter"))?;
                     }
                     Life::Spawn(parent, genome) => {
-                        let p = parent as usize;
-                        if dead[p] {
+                        if !dead[parent as usize] {
+                            give_birth(state, parent as usize, genome, &dead, observation.as_deref_mut())?;
+                        }
+                    }
+                    Life::SpawnPair(parents, genomes) => {
+                        if parents.iter().any(|&p| dead[p as usize]) {
                             continue;
                         }
-                        if state.entities.len() >= u32::MAX as usize {
-                            return Err(LabError::Overflow("number of entities"));
+                        let mut daughters = [0; 2];
+                        for ((daughter, parent), genome) in daughters.iter_mut().zip(parents).zip(genomes) {
+                            *daughter = give_birth(state, parent as usize, genome, &dead, observation.as_deref_mut())?;
                         }
-                        let id = state.next_entity_id;
-                        state.next_entity_id = id.checked_add(1).ok_or(LabError::Overflow("entity id"))?;
-                        for r in 0..k {
-                            let share = state.ent_stock[p * k + r] / 2;
-                            state.ent_stock[p * k + r] -= share;
-                            state.ent_stock.push(share);
-                        }
-                        let host = state.host_of(p).filter(|&h| h < n_entities && !dead[h]);
-                        let parent = host.map(|h| state.entities[h].id);
-                        let mother = &state.entities[p];
-                        if let Some(seen) = observation.as_deref_mut() {
-                            seen.births.push(Birth { tick: state.tick, child: id, mother: mother.id });
-                        }
-                        let child = EntityMeta { id, site: mother.site, parent, mother: Some(mother.id), born: state.tick };
-                        state.entities.push(child);
-                        state.genomes.push(genome);
-                        state.births = state.births.checked_add(1).ok_or(LabError::Overflow("birth counter"))?;
+                        let [a, b] = daughters;
+                        state.bonds.insert(a, Bond { partner: b, since: state.tick });
+                        state.bonds.insert(b, Bond { partner: a, since: state.tick });
                     }
                 }
             }
@@ -496,6 +509,32 @@ pub(crate) fn apply_blocks(
         }
     }
     Ok(changed)
+}
+
+/// The entity at index `p` divides; returns the offspring's id. `dead` covers the entities alive before this step's births.
+fn give_birth(state: &mut State, p: usize, genome: Vec<Gene>, dead: &[bool], observation: Option<&mut Observation>) -> Result<u64, LabError> {
+    if state.entities.len() >= u32::MAX as usize {
+        return Err(LabError::Overflow("number of entities"));
+    }
+    let k = state.k;
+    let id = state.next_entity_id;
+    state.next_entity_id = id.checked_add(1).ok_or(LabError::Overflow("entity id"))?;
+    for r in 0..k {
+        let share = state.ent_stock[p * k + r] / 2;
+        state.ent_stock[p * k + r] -= share;
+        state.ent_stock.push(share);
+    }
+    let host = state.host_of(p).filter(|&h| h < dead.len() && !dead[h]);
+    let parent = host.map(|h| state.entities[h].id);
+    let mother = &state.entities[p];
+    if let Some(seen) = observation {
+        seen.births.push(Birth { tick: state.tick, child: id, mother: mother.id });
+    }
+    let child = EntityMeta { id, site: mother.site, parent, mother: Some(mother.id), born: state.tick };
+    state.entities.push(child);
+    state.genomes.push(genome);
+    state.births = state.births.checked_add(1).ok_or(LabError::Overflow("birth counter"))?;
+    Ok(id)
 }
 
 /// Puts every contained entity at its host's site.

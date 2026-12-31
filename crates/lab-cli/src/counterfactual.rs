@@ -7,7 +7,7 @@
 //! Random draws are keyed by entity id, so the original members face the same draws in every
 //! fork. Descendants born during a fork receive fresh ids, so their draws differ between forks.
 use crate::run::{write_text, Session};
-use lab_core::{LabError, Observation};
+use lab_core::{Engine, LabError, Observation};
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -27,6 +27,9 @@ struct Set {
     keep: Option<Vec<u64>>,
     /// Ids to report on; they must be among those kept.
     report: Vec<u64>,
+    /// Ends every bond at the fork and runs on without the `bond.*` rules, so that none forms again (DR-029).
+    #[serde(default)]
+    unbonded: bool,
 }
 
 pub fn run(checkpoint: &Path, config: &Path, sets: &Path, ticks: u64, threads: usize, out: &Path) -> Result<usize, LabError> {
@@ -47,6 +50,11 @@ pub fn run(checkpoint: &Path, config: &Path, sets: &Path, ticks: u64, threads: u
         }
         if let Some(missing) = set.report.iter().find(|id| session.state.entities.binary_search_by_key(*id, |e| e.id).is_err()) {
             return Err(LabError::Config(format!("set {:?}: entity {missing} to report on is not among those kept", set.name)));
+        }
+        if set.unbonded {
+            session.state.bonds.clear();
+            session.cfg.rules.retain(|r| !r.id.starts_with("bond."));
+            session.engine = Engine::new(lab_rules::build(&session.cfg)?, session.cfg.seed, threads)?;
         }
         let started = session.state.tick;
         let mut seen = Observation::default();
@@ -90,7 +98,7 @@ pub fn run(checkpoint: &Path, config: &Path, sets: &Path, ticks: u64, threads: u
             .collect();
         results.push(json!({
             "name": set.name, "start_tick": started, "end_tick": session.state.tick,
-            "final_population": session.state.entities.len(), "members": members,
+            "final_population": session.state.entities.len(), "final_bonds": session.state.bonds.len() / 2, "members": members,
         }));
     }
     write_text(out, &format!("{}\n", json!({ "results": results })))?;

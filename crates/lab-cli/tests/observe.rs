@@ -120,3 +120,50 @@ fn bonds_alive_or_ended_in_a_window_are_listed_and_watching_changes_nothing() {
     assert!(partners.iter().all(|p| living.contains(*p)));
     assert_eq!(partners.iter().collect::<std::collections::BTreeSet<_>>().len(), partners.len());
 }
+
+#[test]
+fn what_partners_hand_each_other_is_listed_and_the_series_counts_the_bonded() {
+    let dir = scratch("handovers");
+    let w = concat!(env!("CARGO_MANIFEST_DIR"), "/../../configs/bonds.toml");
+    ok(&["run", w, "--ticks", "60", "--threads", "2", "--out", s(&dir), "--series-every", "20", "--observe-window", "20", "--observe-count", "1"]);
+    let d = dir.join("obs/window-0000000040-0000000060");
+    assert!(std::fs::read_to_string(d.join("handovers.csv")).unwrap().starts_with("from,to,resource,amount\n"));
+    let handed = rows(&d.join("handovers.csv"));
+    assert!(handed.len() > 20, "{}", handed.len());
+    let bonds = rows(&d.join("bonds.csv"));
+    for h in &handed {
+        assert!(bonds.iter().any(|b| b[..2] == h[..2] || (b[0] == h[1] && b[1] == h[0])), "{h:?}: only partners hand anything over in this world");
+        assert!((h[2] == "2" || h[2] == "3") && h[3].parse::<u64>().unwrap() > 0, "{h:?}: only B and C are shared");
+    }
+    let series = std::fs::read_to_string(dir.join("series.csv")).unwrap();
+    let column = series.lines().next().unwrap().split(',').position(|c| c == "bonded").expect("a bonded column");
+    let bonded: Vec<usize> = rows(&dir.join("series.csv")).iter().map(|r| r[column].parse().unwrap()).collect();
+    assert_eq!((bonded[0], bonded[3]), (0, 2 * bonds.iter().filter(|b| b[3].is_empty()).count()));
+}
+
+#[test]
+fn a_fork_can_undo_a_bond_for_good() {
+    let dir = scratch("unbond");
+    let w = dir.join("w.toml");
+    // Joint division on top of the bonds world, and bonds that form at once: a pair left to itself would bond again.
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../configs/bonds.toml")).unwrap().replace("form_ppm = 100000", "form_ppm = 1000000");
+    let division = text.split("[[rules]]").find(|r| r.contains("reproduction.division")).unwrap();
+    let joint = division.replace("reproduction.division", "bond.joint_division").replace("version = 3", "version = 1").replace("stream = 11", "stream = 15");
+    std::fs::write(&w, format!("{text}\n[[rules]]{joint}")).unwrap();
+    ok(&["run", s(&w), "--ticks", "40", "--threads", "2", "--out", s(&dir.join("base")), "--observe-window", "1", "--observe-count", "1"]);
+    let bond = rows(&dir.join("base/obs/window-0000000039-0000000040/bonds.csv")).into_iter().find(|b| b[3].is_empty()).unwrap();
+    let pair = format!("[{}, {}]", bond[0], bond[1]);
+    let sets = format!(r#"{{"sets": [{{"name": "kept", "keep": {pair}, "report": {pair}}}, {{"name": "undone", "keep": {pair}, "report": {pair}, "unbonded": true}}]}}"#);
+    std::fs::write(dir.join("sets.json"), sets).unwrap();
+    let go = |ticks: &str| -> serde_json::Value {
+        let out = dir.join(ticks);
+        ok(&["counterfactual", s(&dir.join("base/ckpt-40.bin")), "--config", s(&w), "--sets", s(&dir.join("sets.json")), "--ticks", ticks, "--threads", "1", "--out", s(&out)]);
+        serde_json::from_str(&std::fs::read_to_string(out).unwrap()).unwrap()
+    };
+    let soon = go("2");
+    assert!(soon["results"][0]["final_bonds"].as_u64().unwrap() > 0, "left alone, the pair keeps its bond");
+    assert_eq!(soon["results"][1]["final_bonds"], 0);
+    let later = go("150");
+    assert_eq!(later["results"][1]["final_bonds"], 0, "nobody in the fork bonds again");
+    assert!(later["results"][1]["final_population"].as_u64().unwrap() > 2, "and those no longer bonded divide alone");
+}

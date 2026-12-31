@@ -27,7 +27,13 @@ Partnership nulls (DR-027):
 null.random_bonding   - any two free, unpartnered entities on a site may bond, whatever their genes, with the same
                         probability per proposed pair. More entities are eligible, so bonds are also more common:
                         compare who is paired with whom, and not only totals, with the intact arm.
+null.no_joint_division - (DR-029) bond.joint_division is removed: partners keep their bond and sharing and divide alone.
+null.no_bonds         - no bond.* rule at all. Bind genes still cost their upkeep. Bond measures are missing in such an arm.
 null.no_bond_sharing  - partners share nothing. Bonds still form, break, cost their upkeep and move pairs together.
+
+Not a null but an intervention, to be compared with an arm without it (DR-029):
+perturb.cull          - one shock.cull at the end of the rule list: at `tick`, each entity is removed with `probability_ppm`;
+                        `recycle` says whether what it held stays on its site. All three must be given.
 """
 import copy
 
@@ -75,6 +81,8 @@ def well_mixed(cfg, **_):
 def neutral(cfg, birth_ppm=None, death_ppm=None, **_):
     if birth_ppm is None or death_ppm is None:
         raise ValueError("null.neutral needs explicit birth_ppm and death_ppm: there are no silent defaults")
+    if _rules(cfg, "bond.joint_division"):
+        raise ValueError("null.neutral would leave partners dividing by what they hold: apply null.no_joint_division first")
     cfg = copy.deepcopy(cfg)
     division = _need(cfg, "reproduction.division", "to replace it with random birth")
     template = division[0]["params"]
@@ -89,7 +97,7 @@ def neutral(cfg, birth_ppm=None, death_ppm=None, **_):
 
 def no_mutation(cfg, **_):
     cfg = copy.deepcopy(cfg)
-    found = _rules(cfg, "reproduction.division") + _rules(cfg, "reproduction.random")
+    found = _rules(cfg, "reproduction.division") + _rules(cfg, "reproduction.random") + _rules(cfg, "bond.joint_division")
     if not found:
         raise ValueError("null.no_mutation needs a reproduction rule")
     for rule in found:
@@ -132,7 +140,33 @@ def no_bond_sharing(cfg, **_):
     return cfg
 
 
+def no_joint_division(cfg, **_):
+    cfg = copy.deepcopy(cfg)
+    _need(cfg, "bond.joint_division", "to remove it")
+    cfg["rules"] = [r for r in cfg["rules"] if r["id"] != "bond.joint_division"]
+    return cfg
+
+
+def no_bonds(cfg, **_):
+    cfg = copy.deepcopy(cfg)
+    _need(cfg, "bond.pair", "to remove it")
+    cfg["rules"] = [r for r in cfg["rules"] if not r["id"].startswith("bond.")]
+    return cfg
+
+
+def cull(cfg, tick=None, probability_ppm=None, recycle=None, **_):
+    if tick is None or probability_ppm is None or recycle is None:
+        raise ValueError("perturb.cull needs explicit tick, probability_ppm and recycle: there are no silent defaults")
+    cfg = copy.deepcopy(cfg)
+    cfg["rules"].append({"id": "shock.cull", "version": 1, "stream": _new_stream(cfg),
+                         "params": {"tick": tick, "probability_ppm": probability_ppm, "recycle": recycle}})
+    return cfg
+
+
 REGISTRY = {
+    "null.no_joint_division": no_joint_division,
+    "null.no_bonds": no_bonds,
+    "perturb.cull": cull,
     "null.random_bonding": random_bonding,
     "null.no_bond_sharing": no_bond_sharing,
     "null.no_sharing": no_sharing,

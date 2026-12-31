@@ -15,13 +15,14 @@ so what the community left on the sites is available to solo and pair alike and 
 horizon; (2) two members compete for the same site, which pushes synergy down (conservative);
 (3) descendants' random draws differ between forks.
 """
+import itertools
 import json
 import random
 import statistics
 import subprocess
 from pathlib import Path
 
-from . import capability
+from . import capability, organization
 
 
 def choose_pairs(entities, chemistry, count, seed):
@@ -122,19 +123,109 @@ def run(binary, checkpoint, config, entities, chemistry, count, ticks, seed, wor
     horizons = list(ticks) if isinstance(ticks, (list, tuple)) else [ticks]
     pairs = choose_pairs(entities, chemistry, count, seed)
     controls = choose_control_pairs(entities, chemistry, count, seed, exclude={i for p in pairs for i in p})
-    workdir = Path(workdir)
-    scores = {}
-    for h in horizons:
-        if not pairs and not controls:
-            scores[h] = score({"results": []})
-            continue
-        sets = workdir / f"fork-sets-h{h}.json"
-        sets.write_text(json.dumps(request(pairs, controls)))
-        done = subprocess.run([binary, "counterfactual", str(checkpoint), "--config", str(config), "--sets", str(sets),
-                               "--ticks", str(h), "--threads", "1", "--out", str(workdir / f"forks-h{h}.json")], capture_output=True, text=True)
-        if done.returncode != 0:
-            raise RuntimeError(f"lab counterfactual failed: {done.stderr.strip()}")
-        scores[h] = score(json.loads((workdir / f"forks-h{h}.json").read_text()))
-    out = dict(scores[horizons[0]])
-    out.update(horizon_keys(horizons, scores))
-    return out
+    sets = request(pairs, controls)
+    return _over_horizons(horizons, lambda h: score(_forks(binary, checkpoint, config, sets, h, Path(workdir), "")))
+
+
+def _over_horizons(horizons, score_at):
+    scores = {h: score_at(h) for h in horizons}
+    return {**scores[horizons[0]], **horizon_keys(horizons, scores)}
+
+
+def _forks(binary, checkpoint, config, request, ticks, workdir, prefix):
+    """Runs the forks for `ticks` ticks and returns what `lab counterfactual` reports."""
+    if not request["sets"]:
+        return {"results": []}
+    sets, out = workdir / f"{prefix}fork-sets-h{ticks}.json", workdir / f"{prefix}forks-h{ticks}.json"
+    sets.write_text(json.dumps(request))
+    done = subprocess.run([binary, "counterfactual", str(checkpoint), "--config", str(config), "--sets", str(sets),
+                           "--ticks", str(ticks), "--threads", "1", "--out", str(out)], capture_output=True, text=True)
+    if done.returncode != 0:
+        raise RuntimeError(f"lab counterfactual failed: {done.stderr.strip()}")
+    return json.loads(out.read_text())
+
+
+# ---- bonded pairs (DR-029) ----------------------------------------------------------------
+#
+# Four forks per bonded pair: both together as they are; each member alone; both together with the bond undone and no
+# bond rule from then on (bonds would otherwise form again within ticks).
+#
+# bond_synergy         = output(together) - output(first alone) - output(second alone)
+# bond_effect          = output(together) - output(together, bond undone)      <- the same two entities, the bond alone differs
+# bond_control_synergy = the first formula for a control pair: on one site, neither bonded at the time, with the same kind
+#                        of interdependence and the closest total stock of products, run without bond rules
+# bond_synergy_excess  = mean over pairs that have a control of (bond_synergy - bond_control_synergy)
+#
+# More confounds than above: (4) in a fork with bond rules, descendants bond too, so an effect is that of bonds in the lineage and
+# not of this one bond; (5) controls match in kind and stock, not in age, place or exact genes; (6) with joint division,
+# partners must wait for each other and a member alone need not, which lowers bond_synergy and bond_effect.
+
+
+def choose_bonded_pairs(window, count, seed):
+    """Up to `count` of the bonds alive at the window's end, drawn at random."""
+    pairs = sorted(organization.living_bonds(window))
+    return sorted(random.Random(seed).sample(pairs, min(count, len(pairs))))
+
+
+def match_controls(window, chemistry, pairs):
+    """For each pair an unbonded pair on one site, none used twice, or None if there is none of the same kind."""
+    entities = window.entities_end
+    hosts = {e.host for e in entities.values() if e.host is not None}
+    bonded = {i for p in organization.living_bonds(window) for i in p}
+    products = capability.products(chemistry)
+    gear = {i: (capability.lacks(e.genome, chemistry), capability.builds(e.genome, chemistry)) for i, e in entities.items()}
+
+    def kind(i, j):
+        return organization.pair_profile(gear[i], gear[j])[0]
+
+    def stock(i, j):
+        return sum(entities[m].stocks[r] for m in (i, j) for r in products)
+
+    at, candidates = {}, {}
+    for i, e in sorted(entities.items()):
+        if i not in bonded and i not in hosts and e.host is None:
+            at.setdefault(e.site, []).append(i)
+    for here in at.values():
+        for i, j in itertools.combinations(here, 2):
+            candidates.setdefault(kind(i, j), []).append((stock(i, j), i, j))
+    used, controls = set(), []
+    for pair in pairs:
+        target = stock(*pair)
+        free = [(abs(s - target), i, j) for s, i, j in candidates.get(kind(*pair), ()) if i not in used and j not in used]
+        controls.append(min(free)[1:] if free else None)
+        used.update(controls[-1] or ())
+    return controls
+
+
+def request_bonded(pairs, controls):
+    """Fork sets: bonded pairs are named `bn:...`, the control of pair n `cn:...`."""
+    sets = []
+    for prefix, group in (("b", pairs), ("c", controls)):
+        for n, pair in enumerate(group):
+            if pair is None:
+                continue
+            i, j = pair
+            forks = [("pair", [i, j]), ("first", [i]), ("second", [j])] + ([("unbonded", [i, j])] if prefix == "b" else [])
+            sets += [{"name": f"{prefix}{n}:{name}", "keep": ids, "report": ids, "unbonded": prefix == "c" or name == "unbonded"} for name, ids in forks]
+    return {"sets": sets}
+
+
+def score_bonded(result):
+    total = {r["name"]: sum(output(m) for m in r["members"]) for r in result["results"]}
+    synergy = {name[:-5]: n - total[f"{name[:-5]}:first"] - total[f"{name[:-5]}:second"] for name, n in total.items() if name.endswith(":pair")}
+    bonded = [k for k in synergy if k[0] == "b"]
+    controls = [k for k in synergy if k[0] == "c"]
+    mean = lambda v: statistics.fmean(v) if v else None
+    return {"bond_pairs_tested": len(bonded), "bond_control_pairs_tested": len(controls),
+            "bond_synergy": mean([synergy[k] for k in bonded]),
+            "bond_control_synergy": mean([synergy[k] for k in controls]),
+            "bond_synergy_excess": mean([synergy["b" + k[1:]] - synergy[k] for k in controls]),
+            "bond_effect": mean([total[f"{k}:pair"] - total[f"{k}:unbonded"] for k in bonded])}
+
+
+def run_bonded(binary, checkpoint, config, window, chemistry, count, ticks, seed, workdir):
+    """Forks of bonded pairs from the window's last tick, with the same horizons and column names as `run`."""
+    horizons = list(ticks) if isinstance(ticks, (list, tuple)) else [ticks]
+    pairs = choose_bonded_pairs(window, count, seed)
+    sets = request_bonded(pairs, match_controls(window, chemistry, pairs))
+    return _over_horizons(horizons, lambda h: score_bonded(_forks(binary, checkpoint, config, sets, h, Path(workdir), "bond-")))

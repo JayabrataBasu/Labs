@@ -69,7 +69,7 @@ fn page_and_catalog_are_served() {
     assert_eq!(status, 200);
     let catalog: serde_json::Value = serde_json::from_str(&body).unwrap();
     let ids: Vec<&str> = catalog.as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap()).collect();
-    assert_eq!(ids.len(), 20);
+    assert_eq!(ids.len(), 21);
     assert!(ids.contains(&"storage.cap") && ids.contains(&"bond.pair"));
     for id in ["metabolism.genes", "shock.scheduled", "reproduction.division", "mix.relocate", "containment.bind", "containment.partition"] {
         assert!(ids.contains(&id), "{id} missing from the catalog");

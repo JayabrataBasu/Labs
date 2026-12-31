@@ -44,6 +44,7 @@ pub const RULE_IDS: &[&str] = &[
     containment::RELEASE_ID,
     containment::PARTITION_ID,
     bond::PAIR_ID,
+    bond::JOINT_ID,
 ];
 
 /// What the world editor offers when a rule is added: `(id, one-line description, params as JSON)`.
@@ -58,6 +59,11 @@ pub const CATALOG: &[(&str, &str, &str)] = &[
         bond::PAIR_ID,
         "Two free entities on a site may become partners, share resources and stay together (needs bind genes unless match is any)",
         r#"{"match":"tag","form_ppm":100000,"break_ppm":10000,"resources":["$R0"],"share_ppm":200000,"comove":true,"upkeep":{"resource":"$R0","amount":0,"to":"sink"}}"#,
+    ),
+    (
+        bond::JOINT_ID,
+        "Partners divide only together, and their daughters are partners (needs bond.pair; without this rule partners divide alone)",
+        r#"{"requires":[{"resource":"$R0","threshold":200,"consume":100}],"site_capacity":4,"mutation":{"point_ppm":20000,"point_magnitude":5,"retarget_ppm":2000,"duplicate_ppm":2000,"delete_ppm":5000,"max_genes":16,"kinds":["uptake","convert","secrete","bind"]}}"#,
     ),
     (influx::ID, "The outside world adds a resource to every site", r#"{"resource":"$R0","amount":2,"every":1}"#),
     (diffusion::ID, "Resource spreads to neighbouring sites", r#"{"resource":"$R0","divisor":8}"#),
@@ -104,10 +110,16 @@ pub fn version_of(id: &str) -> u32 {
 /// Builds the configured rules, in config order.
 pub fn build(cfg: &Config) -> Result<Vec<Box<dyn Rule>>, LabError> {
     let world = (cfg.world.width, cfg.world.height);
-    cfg.rules.iter().map(|rule| build_one(rule, &cfg.world.resources, world)).collect()
+    let count = |id: &str| cfg.rules.iter().filter(|r| r.id == id).count();
+    // Partners then divide only through that rule, so the other reproduction rules must pass them over (DR-029).
+    let joint = count(bond::JOINT_ID);
+    if joint > 1 || (joint == 1 && count(bond::PAIR_ID) == 0) {
+        return Err(LabError::Config(format!("{} may be listed once, and needs a {} rule to make the bonds it acts on", bond::JOINT_ID, bond::PAIR_ID)));
+    }
+    cfg.rules.iter().map(|rule| build_one(rule, &cfg.world.resources, world, joint == 1)).collect()
 }
 
-fn build_one(cfg: &RuleCfg, resources: &[String], world: (u32, u32)) -> Result<Box<dyn Rule>, LabError> {
+fn build_one(cfg: &RuleCfg, resources: &[String], world: (u32, u32), pairs_divide_jointly: bool) -> Result<Box<dyn Rule>, LabError> {
     let rule: Box<dyn Rule> = match cfg.id.as_str() {
         influx::ID => Box::new(influx::Influx::new(cfg, resources)?),
         diffusion::ID => Box::new(diffusion::Diffusion::new(cfg, resources)?),
@@ -116,8 +128,8 @@ fn build_one(cfg: &RuleCfg, resources: &[String], world: (u32, u32)) -> Result<B
         storage::ID => Box::new(storage::StorageCap::new(cfg, resources)?),
         movement::ID => Box::new(movement::Movement::new(cfg)?),
         metabolism::ID => Box::new(metabolism::Metabolism::new(cfg, resources)?),
-        lifecycle::DIVISION_ID => Box::new(lifecycle::Division::new(cfg, resources)?),
-        lifecycle::RANDOM_BIRTH_ID => Box::new(lifecycle::RandomBirth::new(cfg)?),
+        lifecycle::DIVISION_ID => Box::new(lifecycle::Division::new(cfg, resources, pairs_divide_jointly)?),
+        lifecycle::RANDOM_BIRTH_ID => Box::new(lifecycle::RandomBirth::new(cfg, pairs_divide_jointly)?),
         lifecycle::STARVATION_ID => Box::new(lifecycle::Starvation::new(cfg, resources)?),
         lifecycle::RANDOM_DEATH_ID => Box::new(lifecycle::RandomDeath::new(cfg)?),
         environment::DECAY_ID => Box::new(environment::Decay::new(cfg, resources)?),
@@ -129,6 +141,7 @@ fn build_one(cfg: &RuleCfg, resources: &[String], world: (u32, u32)) -> Result<B
         containment::RELEASE_ID => Box::new(containment::Release::new(cfg)?),
         containment::PARTITION_ID => Box::new(containment::Partition::new(cfg)?),
         bond::PAIR_ID => Box::new(bond::Pair::new(cfg, resources)?),
+        bond::JOINT_ID => Box::new(bond::JointDivision::new(cfg, resources)?),
         other => return Err(LabError::Config(format!("unknown rule id {other:?}"))),
     };
     if cfg.version != rule.version() {

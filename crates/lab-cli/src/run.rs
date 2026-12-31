@@ -158,7 +158,7 @@ fn write_checkpoint(session: &Session, out: &Path) -> Result<serde_json::Value, 
 
 /// Column names of `series.csv`. Everything is an exact integer; ratios are left to analysis.
 fn series_header(resources: &[String]) -> String {
-    let mut header = String::from("tick,entities,births,deaths,distinct_genomes,genes,uptake_genes,convert_genes,secrete_genes,bind_genes,contained");
+    let mut header = String::from("tick,entities,births,deaths,distinct_genomes,genes,uptake_genes,convert_genes,secrete_genes,bind_genes,contained,bonded");
     for name in resources {
         header += &format!(",site_{name},entity_{name},influx_{name},dissipated_{name},converted_in_{name},converted_out_{name}");
     }
@@ -174,7 +174,7 @@ fn series_row(text: &mut String, state: &State) {
     genomes.sort_unstable_by_key(|g| g.iter().map(|x| (x.kind as u8, x.a, x.b, x.sense, x.level, x.threshold)).collect::<Vec<_>>());
     genomes.dedup();
     *text += &format!(
-        "{},{},{},{},{},{},{},{},{},{},{}",
+        "{},{},{},{},{},{},{},{},{},{},{},{}",
         state.tick,
         state.entities.len(),
         state.births,
@@ -185,7 +185,8 @@ fn series_row(text: &mut String, state: &State) {
         kinds[1],
         kinds[2],
         kinds[3],
-        state.entities.iter().filter(|e| e.parent.is_some()).count()
+        state.entities.iter().filter(|e| e.parent.is_some()).count(),
+        state.bonds.len()
     );
     for r in 0..state.k {
         let on_sites: u128 = state.site_stock.iter().skip(r).step_by(state.k).map(|&x| u128::from(x)).sum();

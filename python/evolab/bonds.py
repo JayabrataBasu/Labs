@@ -8,6 +8,8 @@ are separate on purpose: how common bonds are, how long they last and who is in 
 - `bond_complementary`: share of bonds in which each partner *depends* (in the sense of `capability`) on a
   product the other builds. That definition needs a gene to take the product up, which a partner supplied
   through its bond can do without; `bond_complementary_lacking` drops that condition (needs, cannot build).
+- `bond_born_together`: share of bonds formed in the tick in which both partners were born. Joint division makes such
+  bonds (DR-029), but two newborns on a site may also find each other in that tick: compare with a world without it.
 - `cosite_*`: the same two shares over all pairs of entities on one site, bonded or not: what bonds would
   show if they ignored genes. A share of bonds means nothing without it.
 """
@@ -47,6 +49,7 @@ def measure(window, chemistry):
         "bonds": len(alive),
         "bonded_fraction": 2 * len(alive) / len(entities) if entities else None,
         "bond_mean_age": fmean(last_tick - formed for _, _, formed in alive) if alive else None,
+        "bond_born_together": sum(entities[a].born == entities[b].born == formed for a, b, formed in alive) / len(alive) if alive else None,
         "bonds_ended": len(over),
         "bond_mean_lifetime": fmean(ended - formed for _, _, formed, ended in over) if over else None,
         "bond_ended_by_death": sum((t, a) in deaths or (t, b) in deaths for a, b, _, t in over) / len(over) if over else None,

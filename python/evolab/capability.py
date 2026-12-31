@@ -32,7 +32,7 @@ def chemistry_of(config):
             needs.add(index[params["energy"]])
         elif rule["id"] == "death.starvation":
             needs.add(index[params["resource"]])
-        elif rule["id"] == "reproduction.division":
+        elif rule["id"] in ("reproduction.division", "bond.joint_division"):
             needs.update(index[r["resource"]] for r in params["requires"])
         elif rule["id"] == "influx.constant":
             supplied.add(index[params["resource"]])
@@ -84,11 +84,15 @@ def builds(genome, chemistry):
     return frozenset(_abilities(genome, chemistry)[2])
 
 
+def needed(genome, chemistry):
+    """Every product this genome needs, whether or not it can build it."""
+    used = chemistry.needs | {a for a, _ in _abilities(genome, chemistry)[1]}
+    return frozenset(p for p in products(chemistry) if p in used)
+
+
 def lacks(genome, chemistry):
     """Every product this genome needs but cannot build, whether or not it has a gene to take it up."""
-    _, converts, built = _abilities(genome, chemistry)
-    used = chemistry.needs | {a for a, _ in converts}
-    return frozenset(p for p in products(chemistry) if p in used and p not in built)
+    return needed(genome, chemistry) - builds(genome, chemistry)
 
 
 def leaked_dependencies(genome, chemistry):

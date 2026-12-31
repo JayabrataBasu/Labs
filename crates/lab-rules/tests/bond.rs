@@ -81,6 +81,27 @@ fn bonding_needs_a_shared_tag_unless_the_match_is_any() {
 }
 
 #[test]
+fn complement_bonds_lock_to_key_and_never_like_to_like() {
+    let n = |a: String, b: String| one_site(&[(1, [0, 0], a), (1, [0, 0], b)], P { matching: "complement", ..PLAIN }, 1).bonds.len();
+    let both = || format!("{}, {}", bind("E"), bind("A"));
+    assert_eq!(n(bind("E"), bind("A")), 2);
+    assert_eq!(n(bind("A"), bind("E")), 2);
+    for (a, b, why) in [
+        (bind("A"), bind("A"), "the same type"),
+        (bind("A"), String::new(), "one has no bind gene"),
+        (String::new(), String::new(), "neither has a bind gene"),
+        (bind("A"), both(), "one tag in common rules it out"),
+        (both(), both(), "so carrying every tag fits nobody, its own type least of all"),
+    ] {
+        assert_eq!(n(a, b), 0, "{why}");
+    }
+    // In a crowd of two types every bond joins one of each.
+    let s = one_site(&[(5, [0, 0], bind("E")), (3, [0, 0], bind("A"))], P { matching: "complement", ..PLAIN }, 1);
+    assert_eq!(s.bonds.len(), 6, "all three of the rarer type find a partner");
+    assert!(s.bonds.iter().all(|(&id, b)| (id < 5) != (b.partner < 5)), "{:?}", s.bonds);
+}
+
+#[test]
 fn everyone_has_at_most_one_partner_and_keeps_it() {
     let crowd = [(7, [0, 0], bind("A"))];
     let first = one_site(&crowd, PLAIN, 1);
@@ -274,6 +295,131 @@ fn bond_worlds_replay_resume_and_conserve() {
     let (mut resumed, _) = decode(&encode(&run(&text, 110, 2), &hash)).unwrap();
     let engine = Engine::new(lab_rules::build(&cfg).unwrap(), cfg.seed, 3).unwrap();
     for _ in 0..10 {
+        engine.step(&mut resumed).unwrap();
+    }
+    assert_eq!(state_hash(&resumed, &hash), state_hash(&a, &hash));
+}
+
+const STILL: &str = "mutation = { point_ppm = 0, point_magnitude = 0, retarget_ppm = 0, duplicate_ppm = 0, delete_ppm = 0, max_genes = 16, kinds = [\"uptake\"] }";
+/// Divides at 20 E, spending 4.
+fn divides(id: &'static str, capacity: u32) -> (&'static str, u32, String) {
+    let version = if id == "reproduction.division" { 3 } else { 1 };
+    (id, version, format!("requires = [{{ resource = \"E\", threshold = 20, consume = 4 }}], site_capacity = {capacity}, {STILL}"))
+}
+/// Two entities with the given stocks of E on one site, partners from tick 1, run for two ticks.
+fn two(stocks: [u64; 2], tags: [&str; 2], rules: Rules) -> State {
+    let founders = [(1, [stocks[0], 0], bind(tags[0])), (1, [stocks[1], 0], bind(tags[1]))];
+    run(&world(3, (1, 1), &founders, rules), 2, 1)
+}
+fn family(s: &State) -> Vec<(u64, Option<u64>, Option<u64>, u64)> {
+    s.entities.iter().enumerate().map(|(i, e)| (e.id, e.mother, s.bonds.get(&e.id).map(|b| b.partner), s.ent_stock[i * 2])).collect()
+}
+
+#[test]
+fn partners_divide_together_and_their_daughters_are_partners() {
+    let joint = [divides("bond.joint_division", 4), pair(PLAIN)];
+    // (20 - 4) / 2 and (30 - 4) / 2 each.
+    assert_eq!(family(&two([20, 30], ["A", "A"], &joint)), [(0, None, Some(1), 8), (1, None, Some(0), 13), (2, Some(0), Some(3), 8), (3, Some(1), Some(2), 13)]);
+    assert_eq!(two([20, 30], ["A", "A"], &joint).ledger.dissipated[0], 8, "each partner pays its own way");
+}
+
+#[test]
+fn a_pair_divides_only_when_both_are_ready_and_there_is_room_for_two() {
+    let born = |stocks, capacity| two(stocks, ["A", "A"], &[divides("bond.joint_division", capacity), pair(PLAIN)]);
+    for (stocks, capacity) in [([20, 19], 4), ([19, 20], 4), ([20, 20], 3), ([20, 20], 0)] {
+        let s = born(stocks, capacity);
+        assert_eq!((s.births, s.ledger.dissipated[0]), (0, 0), "{stocks:?} capacity {capacity}: nobody divides and nothing is spent");
+    }
+    assert_eq!(born([20, 20], 4).births, 2);
+}
+
+#[test]
+fn joint_division_is_only_for_partners_and_then_the_only_way_for_them() {
+    for rule in [divides("reproduction.division", 9), ("reproduction.random", 1, format!("probability_ppm = 1000000, site_capacity = 9, {STILL}"))] {
+        let orders = [[divides("bond.joint_division", 9), rule.clone(), pair(PLAIN)], [rule.clone(), divides("bond.joint_division", 9), pair(PLAIN)]];
+        for rules in orders {
+            // Tick 1, before any bond: both divide alone. Tick 2: everyone is bonded, nobody has 20 E.
+            let s = two([20, 20], ["A", "A"], &rules);
+            assert_eq!((s.births, s.entities.iter().filter(|e| e.born == 1).count()), (2, 0), "{}: partners who are not ready do not divide alone", rule.0);
+            // Where nobody bonds, the other rule goes on as if joint division did not exist.
+            let unbonded = rules.clone().map(|r| if r.0 == "bond.pair" { pair(P { form: 0, ..PLAIN }) } else { r });
+            let s = two([90, 90], ["A", "A"], &unbonded);
+            assert_eq!((s.births, &s), (6, &two([90, 90], ["A", "A"], std::slice::from_ref(&rule))));
+            // Ready partners divide once each, not once per rule.
+            let s = two([200, 200], ["A", "A"], &rules);
+            assert_eq!(s.entities.iter().filter(|e| e.born == 1).count(), 4, "{}: 2 founders and 2 offspring, one daughter each", rule.0);
+        }
+        // Control: without the joint rule partners divide alone, as they always did.
+        let s = two([200, 60], ["A", "A"], &[rule, pair(PLAIN)]);
+        assert!(s.entities.iter().filter(|e| e.born == 1).count() >= 2);
+    }
+}
+
+#[test]
+fn partners_on_different_sites_do_not_divide() {
+    let rules = [divides("bond.joint_division", 4), pair(PLAIN), ("mix.relocate", 1, "probability_ppm = 1000000".to_string())];
+    let (mut apart, mut together) = (0, 0);
+    for seed in 0..80 {
+        let text = world(seed, (2, 1), &[(2, [40, 0], bind("A"))], &rules);
+        let before = run(&text, 1, 1);
+        if before.bonds.is_empty() {
+            continue;
+        }
+        let same = before.entities[0].site == before.entities[1].site;
+        assert_eq!(run(&text, 2, 2).births, if same { 2 } else { 0 }, "seed {seed}");
+        *(if same { &mut together } else { &mut apart }) += 1;
+    }
+    assert!(apart > 5 && together > 5, "{apart} {together}");
+}
+
+#[test]
+fn older_pairs_come_first_when_room_is_short() {
+    // Two pairs, places for two offspring, or for three, which is still one pair.
+    for capacity in [6, 7] {
+        let s = run(&world(3, (1, 1), &[(4, [40, 0], bind("A"))], &[divides("bond.joint_division", capacity), pair(PLAIN)]), 2, 1);
+        let mothers: Vec<u64> = s.entities.iter().filter_map(|e| e.mother).collect();
+        assert_eq!(mothers, [0, s.bonds[&0].partner], "capacity {capacity}: the pair with the oldest member");
+    }
+}
+
+#[test]
+fn joint_daughters_mutate_like_any_other() {
+    let rule = ("bond.joint_division", 1, "requires = [{ resource = \"E\", threshold = 20, consume = 4 }], site_capacity = 4, mutation = { point_ppm = 0, point_magnitude = 0, retarget_ppm = 0, duplicate_ppm = 0, delete_ppm = 1000000, max_genes = 16, kinds = [\"uptake\"] }".to_string());
+    let s = two([20, 20], ["A", "A"], &[rule, pair(PLAIN)]);
+    assert_eq!(s.genomes.iter().map(Vec::len).collect::<Vec<_>>(), [1, 1, 0, 0]);
+    assert_eq!(s.bonds[&2].partner, 3, "daughters are partners whatever genes they got");
+}
+
+#[test]
+fn joint_division_needs_a_bond_rule_and_valid_settings() {
+    let build = |rules: Rules| lab_rules::build(&parse(&world(1, (1, 1), &[], rules)).unwrap().0).map(|_| ()).map_err(|e| e.to_string());
+    build(&[divides("bond.joint_division", 4), pair(PLAIN)]).unwrap();
+    assert!(build(&[divides("bond.joint_division", 4)]).unwrap_err().contains("bond.pair"), "without bonds it would silently do nothing");
+    assert!(build(&[divides("bond.joint_division", 4), divides("bond.joint_division", 4), pair(PLAIN)]).unwrap_err().contains("once"));
+    let (id, version, good) = divides("bond.joint_division", 4);
+    for (from, to, message) in [("threshold = 20", "threshold = 0", "threshold"), ("consume = 4", "consume = 21", "consume"), ("\"E\"", "\"Z\"", "unknown resource"), ("site_capacity = 4, ", "", "site_capacity")] {
+        let text = good.replacen(from, to, 1);
+        assert_ne!(text, good);
+        let e = build(&[(id, version, text), pair(PLAIN)]).unwrap_err();
+        assert!(e.contains(message), "{e}");
+    }
+}
+
+#[test]
+fn joint_worlds_replay_resume_and_conserve() {
+    let joint = ("bond.joint_division", 1, "requires = [{ resource = \"E\", threshold = 40, consume = 20 }], site_capacity = 6, mutation = { point_ppm = 30000, point_magnitude = 4, retarget_ppm = 20000, duplicate_ppm = 10000, delete_ppm = 10000, max_genes = 12, kinds = [\"uptake\", \"convert\", \"secrete\", \"bind\"] }".to_string());
+    let base = ecology(4, 6, Some(pair(P { form: 100_000, end: 10_000, share: 300_000, comove: true, upkeep: ("E", 1, "site"), ..PLAIN })));
+    let text = base + &format!("[[rules]]\nid = \"{}\"\nversion = 1\nstream = 78\nparams = {{ {} }}\n", joint.0, joint.2);
+    let (cfg, hash) = parse(&text).unwrap();
+    let a = run(&text, 120, 1); // conservation and the form of every bond are checked every tick
+    let twins = a.bonds.iter().filter(|(&id, b)| id < b.partner && [id, b.partner].iter().all(|&x| a.entities[a.index_of(x).unwrap()].born == b.since && b.since > 0)).count();
+    assert!(twins > 20, "{twins} living pairs were born as pairs");
+    for threads in [4, 7] {
+        assert_eq!(state_hash(&a, &hash), state_hash(&run(&text, 120, threads), &hash));
+    }
+    let (mut resumed, _) = decode(&encode(&run(&text, 70, 2), &hash)).unwrap();
+    let engine = Engine::new(lab_rules::build(&cfg).unwrap(), cfg.seed, 3).unwrap();
+    for _ in 0..50 {
         engine.step(&mut resumed).unwrap();
     }
     assert_eq!(state_hash(&resumed, &hash), state_hash(&a, &hash));

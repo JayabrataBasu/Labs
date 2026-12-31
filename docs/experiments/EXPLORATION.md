@@ -121,3 +121,13 @@ One round for a new question: `configs/bonds.toml`, seeds 1 to 5, 3,000 ticks, t
 - The random arm differs in the number of bonds as well as in who bonds, so its larger population cannot be put down to either.
 
 Nothing here is a result, and nothing was registered. Five seeds and one setting cannot rule out an effect elsewhere.
+
+## Bond positive control (2027-01-01, exploratory, seeds 1 to 5, 3,000 ticks)
+
+**Question:** can bond sharing matter at all? `configs/bonds-control.toml` has two fixed specialists (X builds B and not C, Y builds C and not B), no leak, no mutation. Prediction, written before the run: with no other route for the missing product, intact survives and `no_bond_sharing` does not. Spec `experiments/bonds-control-explore.toml`; data `data/bonds-control-explore-summary.csv`.
+
+**First attempt failed to isolate the bond** (deaths recycled): intact 5,542 vs no sharing 5,554 entities. The dead returned their hoarded B and C to the site, which supplied the other type. The control was changed (recycling off, so dead stocks leave the system), not the mechanism. This was a fix to the control's design after seeing it did not control, not tuning toward a result; recorded here so it is not read as a clean first pass.
+
+**Second attempt:** intact 4,541 to 4,637 entities (all 5 seeds); `no_bond_sharing` **0 entities in all 5 seeds** (extinct); `random_bonding` equals intact (tags are identical in this world, so ignoring them changes nothing). Bonded fraction about 0.78.
+
+**Reading:** the bond and its measures can matter when the bond is the only supply route. This is true by construction and only shows the instrument works. It also explains the null in `bonds.toml`: there B and C reach a partner through the site (leak) and through recycled dead, so sharing through a bond is redundant. Whether bonds pay where such routes exist is the open question. Not registered.

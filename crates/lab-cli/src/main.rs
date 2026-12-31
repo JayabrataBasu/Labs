@@ -64,7 +64,7 @@ enum Command {
         checkpoint: PathBuf,
         #[arg(long)]
         config: PathBuf,
-        /// JSON: {"sets": [{"name": "...", "keep": [ids] or null, "report": [ids]}]}
+        /// JSON: {"sets": [{"name": "...", "keep": [ids] or null, "report": [ids], "unbonded": bool (optional)}]}
         #[arg(long)]
         sets: PathBuf,
         #[arg(long)]

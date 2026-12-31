@@ -9,7 +9,7 @@ import tomllib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from . import capability, counterfactual, data, metrics, toml_out
+from . import bonds, capability, counterfactual, data, metrics, resilience, toml_out
 from . import spec as specmod
 
 
@@ -52,7 +52,7 @@ def _uncommitted(paths):
 
 
 def _run_one(job):
-    binary, out, config_text, ticks, series_every, threads, observe = job
+    binary, out, config_text, ticks, series_every, threads, observe, recovery = job
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     clear_run_folder(out)
@@ -66,9 +66,12 @@ def _run_one(job):
     manifest = json.loads((out / "manifest.json").read_text())
     result = {"ok": True, "out": str(out), "final_sha256": manifest["final_sha256"], "git_dirty": manifest["git_dirty"],
               "entity_ticks_per_second": manifest["entity_ticks_per_second"], "measures": {}}
-    if observe:
+    if observe or recovery:
         try:
-            result["measures"] = _analyse(binary, out, tomllib.loads(config_text), ticks, observe)
+            if observe:
+                result["measures"].update(_analyse(binary, out, tomllib.loads(config_text), ticks, observe))
+            if recovery:
+                result["measures"].update(resilience.measure(series_rows(out / "series.csv"), recovery))
         except Exception as error:  # a failed analysis is a failed run, reported with the others
             return {"ok": False, "out": str(out), "error": f"analysis failed: {error!r}"}
     return result
@@ -81,6 +84,9 @@ def _analyse(binary, out, config, ticks, observe):
         summary.update(counterfactual.run(binary, out / f"ckpt-{ticks}.bin", out / "config.toml", list(last.entities_end.values()),
                                           capability.chemistry_of(config), observe["counterfactual_pairs"],
                                           observe["counterfactual_ticks"], observe["shuffle_seed"], out))
+        if bonds.has_bond_rule(config):
+            summary.update(counterfactual.run_bonded(binary, out / f"ckpt-{ticks}.bin", out / "config.toml", last, capability.chemistry_of(config),
+                                                     observe["counterfactual_pairs"], observe["counterfactual_ticks"], observe["shuffle_seed"], out))
     write_rows(out / "windows.csv", rows)
     (out / "metrics.json").write_text(json.dumps(summary, indent=1) + "\n")
     if not observe["keep_raw"]:
@@ -122,7 +128,7 @@ def run_experiment(spec_path, out_root, jobs, exploratory=False):
         "base_config": str(base_path), "lab_binary": binary, "lab_sha256": _file_sha256(binary), "lab_version": version, "analysis_sha256": source_hash(), "n_runs": len(runs),
         "primary_outcome": spec["primary_outcome"], "analysis_plan": spec["analysis_plan"]}, indent=1) + "\n")
     work = [(binary, str(root / r["arm"] / r["point"] / f"seed-{r['seed']}"), toml_out.dumps(r["config"]), spec["ticks"],
-             spec["series_every"], spec["threads"], spec.get("observe")) for r in runs]
+             spec["series_every"], spec["threads"], spec.get("observe"), spec.get("resilience")) for r in runs]
     with ProcessPoolExecutor(max_workers=jobs) as pool:
         results = list(pool.map(_run_one, work))
     failed = [r for r in results if not r["ok"]]
@@ -131,7 +137,7 @@ def run_experiment(spec_path, out_root, jobs, exploratory=False):
         if not result["ok"]:
             continue
         last = last_row(Path(result["out"]) / "series.csv")
-        # Run-level measures are averages over the observation windows; series columns are the last tick.
+        # Run-level measures are averages over the observation windows (resilience_*: the whole series); series columns are the last tick.
         measures = {k: ("" if v is None else v) for k, v in result["measures"].items()}
         rows.append({"arm": run["arm"], "point": run["point"], "seed": run["seed"], "final_sha256": result["final_sha256"], **last, **measures})
     if rows:
@@ -141,7 +147,10 @@ def run_experiment(spec_path, out_root, jobs, exploratory=False):
     return root
 
 
-def last_row(series_csv):
+def series_rows(series_csv):
     with open(series_csv, newline="") as f:
-        rows = list(csv.DictReader(f))
-    return rows[-1]
+        return list(csv.DictReader(f))
+
+
+def last_row(series_csv):
+    return series_rows(series_csv)[-1]

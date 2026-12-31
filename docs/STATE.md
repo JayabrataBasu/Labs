@@ -2,7 +2,7 @@
 
 The one place that says where everything stands. It links to evidence and does not repeat it. Updated 2027-01-01. If this file and another disagree, this file is wrong: fix it.
 
-**Stage:** the instrument is built and tested. Two rounds of registered experiments are done on two worlds. A partnership mechanism (`bond.pair`) exists and has had an exploratory run only. Nothing here is a claim about real organisms or organizations (CLAUDE.md, model discipline).
+**Stage:** the instrument is built and tested. Two rounds of registered experiments are done on two worlds. Partnership mechanisms (`bond.pair`, `bond.joint_division`) exist; the first has had exploratory runs only, the second none. Nothing here is a claim about real organisms or organizations (CLAUDE.md, model discipline).
 
 ## Claims and their status
 
@@ -18,10 +18,13 @@ The one place that says where everything stands. It links to evidence and does n
 | Group and coalition detection | Failed its construct check | `experiments/CONSTRUCT-CHECK.md` | RQ1 H2 became "partner association" (DR-019 deviation, owner approved). |
 | Who-fed-whom | Descriptive only | DR-021, `EXPLORATION.md` | `cross_supply_share` does not discriminate from the neutral arm. |
 | `bond.pair` sharing has an effect | **Not shown** (exploratory, 5 seeds) | `EXPLORATION.md`, DR-027, `data/bonds-explore-*` | Intact equals no-sharing; partners are no more complementary than co-located pairs. Not registered. |
+| `bond.pair` can matter at all (positive control) | Exploratory, by construction | `EXPLORATION.md`, `data/bonds-control-explore-*` | The bond was the only supply route. Shows the instrument works, nothing more. |
+| Joint division, lock-and-key bonds (DR-029) | **Built, nothing run or registered** | DR-029, `configs/bonds-joint.toml`, `bonds-lock.toml` | Wiring runs only; no result may be read from them. |
+| Interdependence, specialization, boundary, recovery, bonded-pair synergy (DR-029) | **Measures built, nothing registered** | `organization.py`, `resilience.py`, `counterfactual.py` | Checked on hand-built cases; not yet shown to discriminate. |
 
 ## What exists
 
-- **Kernel and rules:** 20 rules (19 plus `bond.pair`), integer-only and deterministic, same hashes at any thread count. Catalog in `docs/ODD.md`; decisions DR-001 to DR-027 in `docs/DECISIONS.md`.
+- **Kernel and rules:** 21 rules, integer-only and deterministic, same hashes at any thread count. Catalog in `docs/ODD.md`; decisions DR-001 to DR-029 in `docs/DECISIONS.md`.
 - **Python layer:** freeze, run, report, infer, check, calibrate, and now `analysis` (below). Tests in `docs/TESTING.md`.
 - **Studio and editor:** local web pages. Not tested on macOS, Windows browsers, or small screens.
 - **Reviews:** independent review and two bug sweeps, `docs/BUG-SWEEP.md` (every finding is fixed or recorded as left alone, with a reason).
@@ -39,10 +42,10 @@ The export is checked against the recorded hash and refuses on a mismatch. The R
 
 ## Open questions, in order
 
-1. Can bonds work here at all? A positive control with forced complementary pairs would tell whether the world or the mechanism is at fault.
-2. Do bonded pairs recover from shocks better (modularity)? Needs a recovery measure, no new rule.
-3. A specialization (division-of-labor) measure, separate from dependence.
-4. Option B (joint division, DR-027 extension point) only if bonds show an effect.
+1. Do partnerships arise and pay where other supply routes exist (`bonds.toml`, `bonds-lock.toml`)?
+2. Do pairs that divide together do better than pairs that do not (`bonds-joint.toml` against `null.no_joint_division`)? Whether they are units of selection needs a further measure.
+3. Do bonded populations recover from shocks better than bond-free ones?
+4. Nested groups (`bond.group`): only if pairs show an effect. What it would need is in DR-029.
 5. A literature check for prior art before any novelty claim (CLAUDE.md rule 9).
 
 ## Where things are

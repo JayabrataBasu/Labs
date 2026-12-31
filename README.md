@@ -87,6 +87,8 @@ the specification, base world or any expanded run config changed afterwards.
 | `blackqueen-symmetric.toml` | The same with two equivalent leaky pathways |
 | `containment.toml` | Entities may live inside one another (one level) |
 | `bonds.toml` | The symmetric world with partnerships between two free entities |
+| `bonds-joint.toml` | The same, and partners divide only together; their daughters are partners |
+| `bonds-lock.toml` | Partnerships between unlike tags only (lock and key), from two complementary specialists |
 | `positive-control.toml` | Two specialists built to depend on each other (instrument check) |
 | `negative-control.toml` | Self-sufficient entities with no leaks (instrument check) |
 

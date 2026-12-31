@@ -1,0 +1,133 @@
+# POSITIVE CONTROL for bond.pair (exploratory, DR-027). Not a model of anything: it is built so that a working bond
+# MUST matter. Two fixed specialists, X (builds B, cannot build C) and Y (builds C, cannot build B), both need E, B and C
+# to divide. Nothing leaks to the site (leak_ppm 0) and there is no mutation, so the only route for C to X, and B to Y,
+# is the bond. If bond sharing does not help here, the bond or the measures are broken; if it does, the null result in
+# bonds.toml is about that world's benefit structure, not the mechanism. Same chemistry and rates as bonds.toml otherwise.
+# First attempt (recycle = true) did not isolate the bond: dead entities returned their hoarded B and C to the site, so X got C
+# that way and the bond made no difference (5,542 vs 5,554 entities). Recycling is now off, so dead stocks leave the system.
+# Partnerships in the symmetric Black Queen world (DR-027). Same chemistry, costs and rates as blackqueen-symmetric.toml
+# on a smaller lattice (32 x 32, founders at the same density), plus one rule, bond.pair: two free entities on a site
+# that express bind genes with a tag in common may become partners, equalise part of their B and C, and move together.
+# Founders carry one bind gene, and mutation may create, lose or retarget bind genes. A bind gene costs upkeep like
+# any other and does nothing else. The values of bond.pair were set once, before any run, and not tuned.
+# Sweeps refer to rules by stream number: 8 metabolism, 11 division, 12 movement, 14 bonds.
+schema_version = 2
+seed = 1
+
+[world]
+width = 32
+height = 32
+wrap = true
+resources = ["E", "A", "B", "C"]
+
+[init]
+site_stock = [0, 200, 0, 0]
+patches = []
+
+[[init.founders]]
+count = 178
+stock = [60, 0, 60, 60]
+genome = [
+  { kind = "uptake", resource = "A", level = 90, sense = "always", threshold = 0 },
+  { kind = "convert", from = "A", to = "E", level = 30, sense = "always", threshold = 0 },
+  { kind = "convert", from = "A", to = "B", level = 30, sense = "always", threshold = 0 },
+  { kind = "uptake", resource = "B", level = 30, sense = "always", threshold = 0 },
+  { kind = "uptake", resource = "C", level = 30, sense = "always", threshold = 0 },
+  { kind = "bind", resource = "A", level = 1, sense = "always", threshold = 0 },
+]
+
+[[init.founders]]
+count = 178
+stock = [60, 0, 60, 60]
+genome = [
+  { kind = "uptake", resource = "A", level = 90, sense = "always", threshold = 0 },
+  { kind = "convert", from = "A", to = "E", level = 30, sense = "always", threshold = 0 },
+  { kind = "convert", from = "A", to = "C", level = 30, sense = "always", threshold = 0 },
+  { kind = "uptake", resource = "B", level = 30, sense = "always", threshold = 0 },
+  { kind = "uptake", resource = "C", level = 30, sense = "always", threshold = 0 },
+  { kind = "bind", resource = "A", level = 1, sense = "always", threshold = 0 },
+]
+
+[[rules]]
+id = "influx.constant"
+version = 1
+stream = 1
+params = { resource = "A", amount = 120, every = 1 }
+
+[[rules]]
+id = "diffusion.integer"
+version = 1
+stream = 2
+params = { resource = "A", divisor = 8 }
+
+[[rules]]
+id = "diffusion.integer"
+version = 1
+stream = 3
+params = { resource = "B", divisor = 8 }
+
+[[rules]]
+id = "diffusion.integer"
+version = 1
+stream = 4
+params = { resource = "C", divisor = 8 }
+
+[[rules]]
+id = "decay.fraction"
+version = 1
+stream = 5
+params = { resource = "A", divisor = 20 }
+
+[[rules]]
+id = "decay.fraction"
+version = 1
+stream = 6
+params = { resource = "B", divisor = 10 }
+
+[[rules]]
+id = "decay.fraction"
+version = 1
+stream = 7
+params = { resource = "C", divisor = 10 }
+
+[[rules]]
+id = "decay.fraction"
+version = 1
+stream = 13
+params = { resource = "E", divisor = 10 }
+
+[[rules]]
+id = "metabolism.genes"
+version = 3
+stream = 8
+params = { energy = "E", base_cost = 1, gene_cost = 1, yield_num = 3, yield_den = 4, reactions = [{ from = "A", to = "B", leak_ppm = 0 }, { from = "A", to = "C", leak_ppm = 0 }, { from = "A", to = "E", leak_ppm = 0 }], release_to = "site", guests_trade_with = "site" }
+
+[[rules]]
+id = "death.starvation"
+version = 1
+stream = 9
+params = { resource = "E", recycle = false }
+
+[[rules]]
+id = "death.random"
+version = 1
+stream = 10
+params = { probability_ppm = 5000, recycle = false }
+
+[[rules]]
+id = "reproduction.division"
+version = 3
+stream = 11
+params = { requires = [{ resource = "E", threshold = 120, consume = 60 }, { resource = "B", threshold = 120, consume = 60 }, { resource = "C", threshold = 120, consume = 60 }], site_capacity = 4, mutation = { point_ppm = 0, point_magnitude = 5, retarget_ppm = 0, duplicate_ppm = 0, delete_ppm = 0, max_genes = 16, kinds = ["uptake", "convert", "secrete", "bind"] } }
+
+[[rules]]
+id = "move.random"
+version = 1
+stream = 12
+params = { probability_ppm = 10000 }
+
+[[rules]]
+id = "bond.pair"
+version = 1
+stream = 14
+params = { match = "tag", form_ppm = 100000, break_ppm = 10000, resources = ["B", "C"], share_ppm = 200000, comove = true, upkeep = { resource = "E", amount = 0, to = "sink" } }

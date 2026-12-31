@@ -37,6 +37,10 @@ pub enum Delta {
     /// the parent's stocks (rounded down) and the given genome. The offspring of a contained
     /// entity is contained in the same host.
     Spawn { parent: u32, genome: Vec<Gene> },
+    /// Two free entities at the same site divide together (DR-029): each has one offspring as in `Spawn`, in the
+    /// order given, and the two offspring are partners from birth. If either parent was removed earlier in the
+    /// step, neither divides.
+    SpawnPair { parents: [u32; 2], genomes: [Vec<Gene>; 2] },
     /// `guest` becomes contained in `host`, which must be a free entity at the same site. A guest
     /// that already has a host moves to the new one. An entity that has guests cannot be a guest.
     Attach { guest: u32, host: u32 },

@@ -135,3 +135,57 @@ fn the_end_of_a_bond_is_observed_once_whatever_ended_it() {
         assert_eq!(seen.bond_ends, [BondEnd { tick: 3, a: 0, b: 1, since: 0 }], "death: {death}");
     }
 }
+
+#[test]
+fn a_pair_divides_as_one_and_its_daughters_are_partners() {
+    let pair = |parents| Delta::SpawnPair { parents, genomes: [vec![], vec![]] };
+    let mut s = bonded();
+    s.tick = 9;
+    s.ent_stock[1] = 7;
+    s.initial_total[0] = 37;
+    apply(&mut s, &[pair([0, 1])]).unwrap();
+    assert_eq!(partners(&s), [(0, 1, 7), (1, 0, 7), (4, 5, 9), (5, 4, 9)], "the parents keep their bond");
+    assert_eq!(s.entities[4..].iter().map(|e| (e.mother, e.site, e.born, e.parent)).collect::<Vec<_>>(), [(Some(0), 0, 9, None), (Some(1), 0, 9, None)]);
+    assert_eq!(s.ent_stock, [5, 4, 10, 10, 5, 3]);
+    assert_eq!((s.births, s.next_entity_id), (2, 6));
+    check_conservation(&s).unwrap();
+    assert_eq!(decode(&encode(&s, &[0; 32])).unwrap().0, s);
+    // Half a pair never divides.
+    for dead in [0, 1] {
+        let mut s = bonded();
+        apply(&mut s, &[Delta::Remove { entity: dead, recycle: true }, pair([0, 1])]).unwrap();
+        assert_eq!((s.births, s.entities.len(), s.bonds.len()), (0, 3, 0));
+    }
+    let refused = |mut s: State, parents| apply(&mut s, &[pair(parents)]).unwrap_err().to_string();
+    assert!(refused(world(), [2, 3]).contains("same site"));
+    assert!(refused(world(), [2, 2]).contains("same site"));
+    assert!(refused(world(), [2, 9]).contains("does not exist"));
+    let mut hosting = world();
+    apply(&mut hosting, &[Delta::Attach { guest: 0, host: 1 }]).unwrap();
+    assert!(refused(hosting, [0, 2]).contains("free"), "a guest's daughter would be a guest, which cannot bond");
+}
+
+/// Entity 0 offers entity 1 more than it has; entity 1 gives 2 back.
+struct Swap;
+impl Rule for Swap {
+    fn id(&self) -> &'static str { "test.swap" }
+    fn version(&self) -> u32 { 1 }
+    fn stream(&self) -> u16 { 1 }
+    fn propose(&self, _: &State, _: &SiteIndex, _: RuleRng, _: Range<u32>, out: &mut Vec<Delta>) {
+        let give = |from, to, amount| Delta::Transfer { from: Holder::Entity(from), to: Holder::Entity(to), resource: 0, amount };
+        out.extend([give(0, 1, 99), give(1, 0, 2)]);
+    }
+}
+
+#[test]
+fn what_entities_hand_each_other_is_recorded_as_moved_and_changes_nothing() {
+    let engine = Engine::new(vec![Box::new(Swap)], 1, 1).unwrap();
+    let (mut watched, mut plain, mut seen) = (bonded(), bonded(), Observation::default());
+    for _ in 0..2 {
+        engine.step_observed(&mut watched, &mut seen).unwrap();
+        engine.step(&mut plain).unwrap();
+    }
+    // Entity 0 has 10, then the 2 it got back.
+    assert_eq!(seen.handovers.into_iter().collect::<Vec<_>>(), [((0, 1, 0), 12), ((1, 0, 0), 4)]);
+    assert_eq!(state_hash(&watched, &[0; 32]), state_hash(&plain, &[0; 32]));
+}

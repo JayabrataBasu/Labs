@@ -1,7 +1,7 @@
 # Model description (ODD)
 
 Structure follows the ODD protocol, 2020 update (Grimm et al. 2020, JASSS 23(2):7). It describes the
-code as of 2026-11-26, with `storage.cap` and `bond.pair` added 2027-01-01. Parameter values belong to world files (`configs/`), not to the model; where a
+code as of 2026-11-26, with `storage.cap`, `bond.pair` and `bond.joint_division` added 2027-01-01. Parameter values belong to world files (`configs/`), not to the model; where a
 number is given here it is an example. If this text and the code disagree, the code is what ran, and
 the disagreement is a bug to report.
 
@@ -47,7 +47,8 @@ Application order within one rule step (`crates/lab-core/src/apply.rs`, DR-015):
 3. Conversions are immediate; the leaked share of a product goes to the entity's site, its host or the sink.
 4. Moves, then attachments and detachments, then bonds forming and ending. Guests are carried with their host.
 5. Deaths and births, in proposal order. An entity removed earlier in the step cannot divide.
-   The bond of a removed entity ends; a dividing entity keeps its partner and the offspring has none.
+   The bond of a removed entity ends; a dividing entity keeps its partner and the offspring has none, except in a
+   joint division: there both partners divide or neither does, and the two offspring are partners.
 
 After every tick the kernel checks, per resource, exactly:
 `total in sites and entities + dissipated + converted_out = initial + influx + converted_in`.
@@ -67,10 +68,10 @@ assumption, not a neutral implementation detail.
 | Adaptation | Evolutionary only (DR-012). Genes sense one resource level at their location and are expressed or not; there is no learning |
 | Objectives, learning, prediction | None |
 | Sensing | A gene may require at least `threshold` of one resource in the entity's surroundings (site, or host for a guest) |
-| Interaction | Indirect through shared site stocks (secretion, leaks, remains of the dead, competition for uptake); direct only between host and guest and between partners (sharing) |
+| Interaction | Indirect through shared site stocks (secretion, leaks, remains of the dead, competition for uptake); direct only between host and guest and between partners (sharing; dividing together) |
 | Stochasticity | Order of action, leak rounding, mutation, movement, random birth and death, binding, release, partition, bonds forming and breaking, initial placement. All from a counter-based generator keyed by (seed, tick, subject, rule stream, index), so one rule's draws never shift another's, and results do not depend on threads or machine |
 | Collectives | Not represented. Hosts with guests and bonded pairs are the only physical collectives. Any other grouping exists only in analysis |
-| Observation | State hashes, per-tick-interval totals (`series.csv`), entity tables, and optionally who took and released what per window. Observation never changes the trajectory |
+| Observation | State hashes, per-tick-interval totals (`series.csv`), entity tables, and optionally who took and released what, and who handed what directly to whom, per window. Observation never changes the trajectory |
 
 ## 5. Initialization
 
@@ -104,7 +105,8 @@ Amounts are integers; divisions round down. "ppm" means parts per million, compa
 | `containment.share` (1) | `difference / divisor` of listed resources flows from the richer to the poorer of each host and guest |
 | `containment.release` (1) | A guest leaves with a probability |
 | `containment.partition` (1) | After a host divides, each guest moves with a probability to the daughter (`lineage`) or to a random eligible host on the site other than its own host and the daughter (`random`, the null; before 2027-01-01 it could choose those two, and about 90% of guests stayed in the lineage) |
-| `bond.pair` (1) | Acts on the state at the start of its step. **Break:** each bond ends with probability `break_ppm` and then does nothing more this tick. **Share:** for each listed resource the richer partner gives `difference × share_ppm / 2000000`, so 1000000 makes them equal up to one unit. Partners on different sites share only if `comove`. **Upkeep:** each partner loses `amount` of a resource (or what it has) to the sink or its site. **Co-move:** a partner away from the older one is brought to it, so a pair moves when its older member moves. **Form:** on each site, entities that are unbonded and neither host nor guest are paired off in random order with the first compatible one; each proposed pair bonds with probability `form_ppm`. `match = "tag"`: compatible if they express `bind` genes with a tag in common; `"any"`: genes ignored (null) |
+| `bond.pair` (1) | Acts on the state at the start of its step. **Break:** each bond ends with probability `break_ppm` and then does nothing more this tick. **Share:** for each listed resource the richer partner gives `difference × share_ppm / 2000000`, so 1000000 makes them equal up to one unit. Partners on different sites share only if `comove`. **Upkeep:** each partner loses `amount` of a resource (or what it has) to the sink or its site. **Co-move:** a partner away from the older one is brought to it, so a pair moves when its older member moves. **Form:** on each site, entities that are unbonded and neither host nor guest are paired off in random order with the first compatible one; each proposed pair bonds with probability `form_ppm`. `match = "tag"`: compatible if they express `bind` genes with a tag in common; `"complement"`: if both express `bind` genes and have no tag in common (lock and key); `"any"`: genes ignored (null) |
+| `bond.joint_division` (1) | Partners on the same site divide if **both** hold every `requires` threshold and the site has room for **two** more free entities (its own `site_capacity`); otherwise neither does and nothing is spent. Each spends `consume` and passes on half of each stock, as in `reproduction.division`; each daughter has her own mother's genome, mutated; the daughters are partners from birth and the parents stay partners. Pairs are considered in order of their older member. Needs `bond.pair` and may be listed once. **While it is listed, both `reproduction.*` rules pass over entities that have a partner** at that moment; if a bond ends between the two rules within one tick, a former partner may divide again alone |
 | `storage.cap` (1) | An entity cannot hold more than `cap` of a resource; the excess returns to its site or is lost. Unused in the RQ1 worlds, where entities hoard without limit (about 1,660 of B and C against 120 needed per division); used in the capped worlds of RQ1d |
 
 **Mutation** (applied to each offspring genome, per gene, independent rates in ppm): `delete`;
@@ -122,7 +124,19 @@ Measures are computed from observation files after the fact (`python/evolab/`): 
 from genes; a **flux estimate** of who supplied whom (uptake at a site split among nearby releasers in
 proportion to what they released, which cannot identify molecules); same-site partner assortment
 against a permutation null; counterfactual forks; Price partitions; bond statistics (how common, how long, whether partners need what the other
-builds, against the same share among all pairs on a site). Which of these passed their
+builds, against the same share among all pairs on a site). For bonded pairs also the constructs of DR-029, each defined
+where it is computed: interdependence type, specialization and boundary (`organization.py`), fall and recovery after a
+shock (`resilience.py`), synergy by forks with and without the bond (`counterfactual.py`).
+
+| Construct | Operational definition | What it does not mean | Null or baseline |
+|---|---|---|---|
+| Interdependence (reciprocal, sequential, pooled) | From genes: both, one, or neither partner lacks a product the other builds | That anything passes between them; an order in time; a common output | Same shares over all pairs on a site |
+| Specialization | Jaccard distance between the sets of products two entities build; number only one of them builds | Dependence, skill, or an assigned role | Same over all pairs on a site |
+| Boundary | Net receipts from the partner as a share of those plus uptake from the site, for needed products | Ownership, contract or cost of exchange | 0 without sharing; site uptake of unbonded entities |
+| Recovery | Depth of the fall and time back to a stated share of the mean before the shock | Modularity itself, or adaptation | The same world without the shock; without bonds |
+| Pair synergy | Output of two partners together minus alone; and minus the same two with the bond undone | That the pair was selected for it | Unbonded pairs matched in interdependence type and stock |
+
+Which of these passed their
 instrument checks is recorded in `docs/experiments/CONSTRUCT-CHECK.md`.
 
 ## Known limitations
@@ -132,7 +146,8 @@ instrument checks is recorded in `docs/experiments/CONSTRUCT-CHECK.md`.
 - Space is a coarse lattice; entities on one site are indistinguishable in position.
 - One level of containment; hosts cannot be guests.
 - Bonds are pairs only. A shared tag means similarity, and relatives share tags, so tag matching favours like with like;
-  nothing ties a tag to what an entity makes. Flows between partners are not in the observation files.
+  nothing ties a tag to what an entity makes. Under lock and key an entity that comes to carry every tag can bond with nobody.
+- Joint division needs two free places at once and both partners ready, so crowding holds pairs back more than singles.
 - With `comove` a partner joins the older one whatever the site's crowding; without it, a separated pair stays bonded, pays upkeep
   and shares nothing until it meets again or the bond breaks.
 - Precedence of older entities in division (section 3).

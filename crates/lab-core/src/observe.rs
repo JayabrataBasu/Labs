@@ -3,6 +3,7 @@
 //! Observation is filled by the apply step from the amounts that actually moved (after
 //! clipping). It is not part of the state, is never read by a rule, and does not enter the
 //! state hash, so watching a run cannot change it.
+use std::collections::BTreeMap;
 
 /// Totals for one entity, at one site, for one resource, since the observation was started.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -41,6 +42,9 @@ pub struct BondEnd {
     pub since: u64,
 }
 
+/// What one entity gave another directly (between partners, or between host and guest), by `(giver, taker, resource)`.
+pub type Handovers = BTreeMap<(u64, u64, u16), u64>;
+
 /// Merge flows once this many unmerged records have piled up, to bound memory.
 const COALESCE_AFTER: usize = 1 << 20;
 
@@ -52,6 +56,7 @@ pub struct Observation {
     pub births: Vec<Birth>,
     pub deaths: Vec<Death>,
     pub bond_ends: Vec<BondEnd>,
+    pub handovers: Handovers,
 }
 
 impl Observation {

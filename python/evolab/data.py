@@ -46,6 +46,7 @@ class Window(NamedTuple):
     births: list  # (tick, child, mother)
     deaths: list  # (tick, id)
     bonds: list = ()  # (a, b, formed, ended): ended during the window, or None = alive at its end
+    handovers: list | None = None  # (giver, taker, resource, amount) passed directly between entities; None = not recorded
 
 
 def parse_genome(text):
@@ -95,7 +96,8 @@ def read_window(directory):
     meta = json.loads((d / "meta.json").read_text())
     return Window(meta["start"], meta["end"], meta["width"], meta["height"], meta["wrap"], meta["resources"],
                   read_entities(d / "entities-start.csv"), read_entities(d / "entities-end.csv"),
-                  [Flow(*row) for row in _ints(d / "flows.csv")], _ints(d / "births.csv"), _ints(d / "deaths.csv"), read_bonds(d / "bonds.csv"))
+                  [Flow(*row) for row in _ints(d / "flows.csv")], _ints(d / "births.csv"), _ints(d / "deaths.csv"), read_bonds(d / "bonds.csv"),
+                  _ints(d / "handovers.csv") if (d / "handovers.csv").exists() else None)
 
 
 def windows(run_dir):

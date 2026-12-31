@@ -12,11 +12,19 @@
 //! 5. Unbonded entities that neither have nor are guests are paired off per site in an order drawn afresh, each with
 //!    the first compatible one still unpaired, and a proposed pair bonds with probability `form_ppm`. With
 //!    `match = "tag"` two are compatible if they express `bind` genes with a tag in common (as in
-//!    `containment.bind`); with `"any"` genes are ignored (the random-bonding null).
+//!    `containment.bind`); with `"complement"` if both express tags and have none in common (lock and key: like
+//!    never bonds with like, and an entity carrying every tag bonds with nobody); with `"any"` genes are ignored
+//!    (the random-bonding null).
 //!
 //! The kernel ends a bond when a partner dies. The relation itself lives in `State::bonds` and knows nothing of
-//! this rule, so another rule (joint division, say) can use it without changing this one.
+//! this rule, so another rule can use it without changing this one.
+//!
+//! `bond.joint_division` (DR-029) is such a rule. Partners at the same site divide if both hold what `requires` lists
+//! and the site has room for two more; otherwise neither does. Each pays and passes on half its stocks as in
+//! `reproduction.division`, and the two daughters are partners from birth. In a world with this rule the
+//! `reproduction.*` rules pass partners over, so partners divide together or not at all.
 use crate::containment::tags;
+use crate::lifecycle::Division;
 use crate::{invalid, params, resource_index};
 use lab_core::config::RuleCfg;
 use lab_core::{Delta, Holder, LabError, Rule, SiteIndex, State};
@@ -52,9 +60,28 @@ struct PairParams {
     upkeep: Upkeep,
 }
 
+/// Who may bond with whom, given the sets of tags two entities express.
+#[derive(Clone, Copy, PartialEq)]
+enum Match {
+    Tag,
+    Complement,
+    Any,
+}
+
+impl Match {
+    /// `a` and `b` are not empty, except under `Any`, which ignores them.
+    fn fits(self, a: u32, b: u32) -> bool {
+        match self {
+            Match::Tag => a & b != 0,
+            Match::Complement => a & b == 0,
+            Match::Any => true,
+        }
+    }
+}
+
 pub struct Pair {
     stream: u16,
-    by_tag: bool,
+    matching: Match,
     form_ppm: u32,
     break_ppm: u32,
     resources: Vec<u16>,
@@ -70,10 +97,11 @@ impl Pair {
         if [p.form_ppm, p.break_ppm, p.share_ppm].iter().any(|&x| x > PPM) {
             return Err(invalid(cfg, "form_ppm, break_ppm and share_ppm must be between 0 and 1000000"));
         }
-        let by_tag = match p.matching.as_str() {
-            "tag" => true,
-            "any" => false,
-            _ => return Err(invalid(cfg, "match must be \"tag\" or \"any\"")),
+        let matching = match p.matching.as_str() {
+            "tag" => Match::Tag,
+            "complement" => Match::Complement,
+            "any" => Match::Any,
+            _ => return Err(invalid(cfg, "match must be \"tag\", \"complement\" or \"any\"")),
         };
         let upkeep_to_site = match p.upkeep.to.as_str() {
             "site" => true,
@@ -86,7 +114,7 @@ impl Pair {
         }
         Ok(Pair {
             stream: cfg.stream,
-            by_tag,
+            matching,
             form_ppm: p.form_ppm,
             break_ppm: p.break_ppm,
             resources: listed,
@@ -172,19 +200,51 @@ impl Pair {
         let mut single: Vec<(u32, u32, u32)> = residents
             .iter()
             .filter(|&&e| state.entities[e as usize].parent.is_none() && !hosts.contains(&id(e)) && !state.bonds.contains_key(&id(e)))
-            .map(|&e| (e, if self.by_tag { tags(state, e as usize, site) } else { u32::MAX }))
-            .filter(|&(_, bits)| bits != 0)
+            .map(|&e| (e, if self.matching == Match::Any { 0 } else { tags(state, e as usize, site) }))
+            .filter(|&(_, bits)| bits != 0 || self.matching == Match::Any)
             .map(|(e, bits)| (rng.draw(tick, id(e), ORDER)[0], e, bits))
             .collect();
         single.sort_unstable();
         let mut paired = vec![false; single.len()];
         for i in 0..single.len() {
             let (_, a, bits) = single[i];
-            let Some(j) = (i + 1..single.len()).find(|&j| !paired[i] && !paired[j] && single[j].2 & bits != 0) else { continue };
+            let Some(j) = (i + 1..single.len()).find(|&j| !paired[i] && !paired[j] && self.matching.fits(bits, single[j].2)) else { continue };
             (paired[i], paired[j]) = (true, true);
             if below(rng.draw(tick, id(a), FORM)[0], PPM) < self.form_ppm {
                 out.push(Delta::Bond { a, b: single[j].1 });
             }
+        }
+    }
+}
+
+// ---- bond.joint_division ------------------------------------------------------------------
+
+pub const JOINT_ID: &str = "bond.joint_division";
+
+pub struct JointDivision(Division);
+
+impl JointDivision {
+    pub fn new(cfg: &RuleCfg, resources: &[String]) -> Result<Self, LabError> {
+        Ok(JointDivision(Division::new(cfg, resources, false)?))
+    }
+}
+
+impl Rule for JointDivision {
+    fn id(&self) -> &'static str {
+        JOINT_ID
+    }
+    fn version(&self) -> u32 {
+        1
+    }
+    fn stream(&self) -> u16 {
+        self.0.stream
+    }
+    fn propose(&self, state: &State, index: &SiteIndex, rng: RuleRng, sites: Range<u32>, out: &mut Vec<Delta>) {
+        if state.bonds.is_empty() {
+            return;
+        }
+        for site in sites {
+            self.0.divide_pairs(state, index.at(site), rng, out);
         }
     }
 }

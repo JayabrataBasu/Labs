@@ -24,7 +24,7 @@ design and the analysis plan cannot change after outcomes have been seen without
     min_fraction = 0.05                          # a dependency class "exists" above this population share
     permutations = 40                            # shuffles for the chance expectation
     shuffle_seed = 1
-    counterfactual_pairs = 0                     # partner pairs to fork (0 = skip)
+    counterfactual_pairs = 0                     # partner pairs to fork (0 = skip); in worlds with bonds also bonded pairs
     counterfactual_ticks = 200
     max_flux_pairs = 2000000                     # above this the who-fed-whom measures are left missing (0 = never build)
     keep_raw = false                             # keep the raw observation files (large)
@@ -36,6 +36,12 @@ design and the analysis plan cannot change after outcomes have been seen without
     [[arms]]
     name = "N1_no_interaction"
     transforms = [{ name = "null.no_secretion" }]
+
+    [resilience]                                 # optional: fall and recovery after a shock, see resilience.py
+    tick = 1500
+    pre_window = 500
+    horizon = 1000
+    recovered_at = 0.9
 
     [inference]                                  # optional, with [[hypotheses]]: see registered.py
 
@@ -59,7 +65,7 @@ import tarfile
 import tomllib
 from pathlib import Path
 
-from . import registered, toml_out, transforms
+from . import registered, resilience, toml_out, transforms
 
 OBSERVE_FIELDS = ["window", "count", "flux_radius", "contact_radius", "min_share", "min_fraction", "permutations",
                   "shuffle_seed", "counterfactual_pairs", "counterfactual_ticks", "max_flux_pairs", "keep_raw"]
@@ -97,6 +103,8 @@ def load(spec_path):
         raise ValueError("arm names must be unique")
     registered.check(spec)
     base_path = (spec_path.parent / spec["base_config"]).resolve()
+    if "resilience" in spec:
+        resilience.check(spec)
     if "observe" in spec:
         missing = [k for k in OBSERVE_FIELDS if k not in spec["observe"]]
         extra = [k for k in spec["observe"] if k not in OBSERVE_FIELDS]
@@ -162,6 +170,8 @@ def expand(spec, base_cfg):
                     label = "_".join(f"{_name(s)}={v}" for s, v in zip(sweeps, point))
                     _folder_name("sweep point", label)
                 cfg["seed"] = seed
+                if "resilience" in spec:
+                    resilience.check_world(cfg, spec["resilience"])
                 runs.append({"arm": arm["name"], "point": label, "seed": seed, "config": cfg,
                              "params": {_name(s): v for s, v in zip(sweeps, point)}})
     return runs

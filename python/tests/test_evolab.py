@@ -143,10 +143,50 @@ class BondNulls(unittest.TestCase):
     def test_no_bond_sharing_only_stops_the_sharing(self):
         self.assertEqual(self.changed("null.no_bond_sharing"), {"share_ppm": (200000, 0)})
 
-    def test_both_need_a_bond_rule(self):
-        for name in ("null.random_bonding", "null.no_bond_sharing"):
+    def test_random_bonding_also_replaces_lock_and_key_matching(self):
+        lock = tomllib.loads((ROOT / "configs" / "bonds-lock.toml").read_text())
+        pair = lambda c: [r for r in c["rules"] if r["id"] == "bond.pair"][0]["params"]
+        self.assertEqual(pair(lock)["match"], "complement")
+        self.assertEqual(pair(transforms.apply(lock, [{"name": "null.random_bonding"}])), {**pair(lock), "match": "any"})
+
+    def test_without_joint_division_the_joint_world_is_the_bonds_world(self):
+        joint = tomllib.loads((ROOT / "configs" / "bonds-joint.toml").read_text())
+        self.assertNotEqual(joint, self.BONDS)
+        self.assertEqual(transforms.apply(joint, [{"name": "null.no_joint_division"}]), self.BONDS)
+
+    def test_no_bonds_removes_every_bond_rule_and_nothing_else(self):
+        joint = tomllib.loads((ROOT / "configs" / "bonds-joint.toml").read_text())
+        out = transforms.apply(joint, [{"name": "null.no_bonds"}])
+        self.assertEqual([r for r in joint["rules"] if not r["id"].startswith("bond.")], out["rules"])
+        self.assertEqual({**joint, "rules": 0}, {**out, "rules": 0})
+
+    def test_nulls_of_selection_and_mutation_reach_joint_division(self):
+        joint = tomllib.loads((ROOT / "configs" / "bonds-joint.toml").read_text())
+        still = transforms.apply(joint, [{"name": "null.no_mutation"}])
+        rates = [r["params"]["mutation"][k] for r in still["rules"] if "mutation" in r["params"] for k in ("point_ppm", "retarget_ppm", "duplicate_ppm", "delete_ppm")]
+        self.assertEqual(rates, [0] * 8)
+        neutral = {"name": "null.neutral", "birth_ppm": 1, "death_ppm": 1}
+        with self.assertRaisesRegex(ValueError, "no_joint_division"):  # partners would still need stocks to divide
+            transforms.apply(joint, [neutral])
+        transforms.apply(joint, [{"name": "null.no_joint_division"}, neutral])
+
+    def test_a_cull_is_added_with_explicit_settings_only(self):
+        cull = {"name": "perturb.cull", "tick": 50, "probability_ppm": 300000, "recycle": True}
+        out = transforms.apply(self.BONDS, [cull])
+        self.assertEqual(out["rules"][:-1], self.BONDS["rules"])
+        added = out["rules"][-1]
+        self.assertEqual((added["id"], added["version"], added["params"]), ("shock.cull", 1, {"tick": 50, "probability_ppm": 300000, "recycle": True}))
+        self.assertNotIn(added["stream"], [r["stream"] for r in self.BONDS["rules"]])
+        for key in ("tick", "probability_ppm", "recycle"):
+            with self.assertRaisesRegex(ValueError, "explicit"):
+                transforms.apply(self.BONDS, [{k: v for k, v in cull.items() if k != key}])
+
+    def test_all_need_a_bond_rule(self):
+        for name in ("null.random_bonding", "null.no_bond_sharing", "null.no_bonds"):
             with self.assertRaisesRegex(ValueError, "bond.pair"):
                 transforms.apply(CROSSFEED, [{"name": name}])
+        with self.assertRaisesRegex(ValueError, "bond.joint_division"):
+            transforms.apply(self.BONDS, [{"name": "null.no_joint_division"}])
 
 
 class Specs(unittest.TestCase):

@@ -52,12 +52,19 @@ fn rule_text(kind: usize, stream: usize, resource: usize, a: u64, b: u64, k: usi
             "bond.pair",
             format!(
                 "match = \"{}\", form_ppm = {}, break_ppm = {}, resources = [\"{r}\"], share_ppm = {}, comove = {}, upkeep = {{ resource = \"R0\", amount = {}, to = \"{}\" }}",
-                if a.is_multiple_of(2) { "tag" } else { "any" }, a % 1_000_001, b % 300_000, b % 1_000_001, b.is_multiple_of(2), a % 3, if a.is_multiple_of(5) { "site" } else { "sink" }
+                ["tag", "any", "complement"][(a % 3) as usize], a % 1_000_001, b % 300_000, b % 1_000_001, b.is_multiple_of(2), a % 3, if a.is_multiple_of(5) { "site" } else { "sink" }
             ),
         ),
-        _ => (
+        14 => (
             "containment.partition",
             format!("probability_ppm = {}, mode = \"{}\", max_guests = {}", a % 1_000_001, if b.is_multiple_of(2) { "random" } else { "lineage" }, b % 5),
+        ),
+        _ => (
+            "bond.joint_division",
+            format!(
+                "requires = [{{ resource = \"{r}\", threshold = {}, consume = {} }}], site_capacity = {}, mutation = {{ point_ppm = {}, point_magnitude = 3, retarget_ppm = {}, duplicate_ppm = {}, delete_ppm = {}, max_genes = 12, kinds = [\"uptake\", \"convert\", \"secrete\", \"bind\"] }}",
+                1 + a % 6, b % (2 + a % 6), 2 + b % 7, a % 400_000, b % 300_000, a % 200_000, b % 200_000
+            ),
         ),
     };
     let version = match id {
@@ -69,14 +76,16 @@ fn rule_text(kind: usize, stream: usize, resource: usize, a: u64, b: u64, k: usi
 }
 
 fn world() -> impl Strategy<Value = World> {
-    let kinds = proptest::sample::subsequence((0usize..15).collect::<Vec<_>>(), 1..=15).prop_shuffle();
+    let kinds = proptest::sample::subsequence((0usize..16).collect::<Vec<_>>(), 1..=16).prop_shuffle();
     (
         (3u32..=40, 3u32..=40, any::<bool>(), 1usize..=3, 0u64..=300),
-        (kinds, proptest::collection::vec((0usize..3, any::<u64>(), any::<u64>()), 15)),
+        (kinds, proptest::collection::vec((0usize..3, any::<u64>(), any::<u64>()), 16)),
         (0u64..=i64::MAX as u64, 1u32..=40, any::<usize>(), any::<u32>()),
         (proptest::collection::vec(0u64..=20, 3), proptest::collection::vec(0u64..=5, 3)),
     )
         .prop_map(|((w, h, wrap, k, entities), (kinds, params), (seed, ticks, insert, mid), (site, ent))| {
+            // Joint division without bonds is refused when the world is built, so bonds stand in for it there.
+            let kinds: Vec<usize> = if kinds.contains(&13) { kinds } else { kinds.into_iter().map(|kind| if kind == 15 { 13 } else { kind }).collect() };
             let resources: Vec<String> = (0..k).map(|i| format!("\"R{i}\"")).collect();
             let list = |v: &[u64]| v[..k].iter().map(u64::to_string).collect::<Vec<_>>().join(", ");
             // Founders can bind, take up, convert (when there are two resources) and secrete.
@@ -87,9 +96,11 @@ fn world() -> impl Strategy<Value = World> {
                 genome += ", { kind = \"convert\", from = \"R0\", to = \"R1\", level = 2, sense = \"always\", threshold = 0 }";
                 genome += ", { kind = \"secrete\", resource = \"R1\", level = 1, sense = \"R0\", threshold = 2 }";
             }
+            // The second type carries another tag where there is one, so that lock-and-key bonds can form.
+            let other = if k > 1 { "{ kind = \"bind\", resource = \"R1\", level = 1, sense = \"always\", threshold = 0 }" } else { "" };
             let mut text = format!(
                 "schema_version = 2\nseed = {seed}\n[world]\nwidth = {w}\nheight = {h}\nwrap = {wrap}\nresources = [{}]\n\
-                 [init]\nsite_stock = [{}]\npatches = []\nfounders = [{{ count = {entities}, stock = [{}], genome = [{genome}] }}, {{ count = {}, stock = [{}], genome = [] }}]\n",
+                 [init]\nsite_stock = [{}]\npatches = []\nfounders = [{{ count = {entities}, stock = [{}], genome = [{genome}] }}, {{ count = {}, stock = [{}], genome = [{other}] }}]\n",
                 resources.join(", "),
                 list(&site),
                 list(&ent),
@@ -192,16 +203,16 @@ proptest! {
             for _ in 0..w.ticks {
                 e.step_observed(&mut s, &mut seen).unwrap();
             }
-            (s, seen.flows().to_vec(), seen.births.len() as u64, seen.deaths.len() as u64)
+            (s, (seen.flows().to_vec(), seen.handovers), seen.births.len() as u64, seen.deaths.len() as u64)
         };
-        let (s, flows, births, deaths) = observe(1);
+        let (s, (flows, handovers), births, deaths) = observe(1);
         prop_assert_eq!(state_hash(&s, &hash), run(&w, 2));
         prop_assert_eq!((births, deaths), (s.births, s.deaths));
         for r in 0..s.k {
             let produced: u64 = flows.iter().filter(|f| f.resource as usize == r).map(|f| f.produced).sum();
             prop_assert_eq!(produced, s.ledger.converted_in[r]);
         }
-        prop_assert_eq!(observe(5).1, flows);
+        prop_assert_eq!(observe(5).1, (flows, handovers));
     }
 
     #[test]
@@ -246,4 +257,29 @@ proptest! {
             prop_assert_eq!(s.entities.len() as u64, cfg.init.founders.iter().map(|f| f.count).sum::<u64>() + s.births - s.deaths);
         }
     }
+}
+
+/// The properties above would say nothing about joint division if random worlds never showed one.
+#[test]
+fn random_worlds_do_contain_joint_divisions() {
+    use proptest::strategy::ValueTree;
+    let mut runner = proptest::test_runner::TestRunner::deterministic();
+    let mut showing = 0;
+    for _ in 0..200 {
+        let w = world().new_tree(&mut runner).unwrap().current();
+        let (cfg, _) = config(&w);
+        let e = engine(&cfg, 1);
+        let mut s = initial_state(&cfg).unwrap();
+        // Partners with consecutive ids whose mothers are partners too.
+        let mut seen = false;
+        for _ in 0..w.ticks {
+            e.step(&mut s).unwrap();
+            seen |= s.bonds.iter().any(|(&id, b)| {
+                let mother = |id| s.index_of(id).and_then(|i| s.entities[i].mother);
+                b.partner == id + 1 && mother(id).zip(mother(b.partner)).is_some_and(|(x, y)| s.bonds.get(&x).is_some_and(|m| m.partner == y))
+            });
+        }
+        showing += u32::from(seen);
+    }
+    assert!(showing >= 10, "{showing} of 200 random worlds had a joint division");
 }

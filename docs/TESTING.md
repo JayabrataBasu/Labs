@@ -33,6 +33,8 @@ the only information channel; one level of containment.
 | Bonds are mutual, one each, between living entities that are neither host nor guest | Kernel refusals and property test |
 | Worlds without bonds keep their bytes and hashes | Format 3 is written only when a bond exists; all nine older pins replayed unchanged at 1 and 4 threads |
 | Bonds that share nothing and move nobody change nothing else | Same trajectory with `bond.pair` inserted at every position of the rule list |
+| Joint division: both or neither, one site, room for two, one route to divide, daughters bonded | Kernel refusals; behaviour tests; all core properties over random worlds (28 of 200 sampled ones contain a joint division) |
+| Undoing a bond in a fork lasts | Command-line test in a world where free entities bond at once |
 | Each rule does what the model description says | Hand-computed examples per rule (`crates/lab-rules/tests/`) |
 | Live viewing and the studio do not change a run | Tests comparing hashes with the headless run |
 | Same result on Linux, macOS, Windows | CI workflow `replay`: pinned state hash per example world (`configs/*.sha256`) |
@@ -43,7 +45,10 @@ the only information channel; one level of containment.
 caught its fault (`docs/M1-REPORT.md`). The containment tests were checked against deliberately broken
 rules; several first drafts passed regardless of the behaviour and were rewritten. The bond tests were written before the
 rule and failed against a stub, then checked against eight deliberate faults: two survived (breaking drawn per partner, pairing order
-not random) and got tests of their own. All eight are now caught.
+not random) and got tests of their own. All eight are now caught. The DR-029 tests were written against stubs and failed first. Of 13
+deliberate faults in joint division, lock-and-key matching and the record of handovers, one survived (a pair counted as one place);
+of 15 in the new measures, two did (the record at the shock's own tick; a control pair used twice). Those tests were tightened and
+now catch them.
 
 **Faults found by tests during the build** (kept as a record that the checks bite):
 
@@ -61,6 +66,10 @@ not random) and got tests of their own. All eight are now caught.
 | Cargo reused stale builds after the system clock was set back (2027-01-01); a replay check could have tested old code | Clippy rejecting code the tests accepted; cleared with `cargo clean -p` |
 | Leaked dependence was zero by construction in the symmetric neutral arm (fixed afterwards: now missing; no registered test used it) | Reading the registered results |
 | A registered spec could not be rerun once any analysis file changed (the hash covers the whole package) | Review of reproducibility, 2027-01-01 (fixed: DR-028, `evolab analysis`, tested on a scratch repo and on the committed second-round specs) |
+
+| Nulls that missed a new route: `null.neutral` and `null.no_mutation` would have left joint division untouched | Writing the transform tests (fixed: one refuses, the other covers it) |
+| A cull of half the entities was invisible in a series of 10-tick steps, because the population refilled within about five ticks | End-to-end test of the recovery measure (documented in `resilience.py`) |
+| Two first-draft tests and the random-world generator were themselves wrong (stock changed without its conservation anchor; a world left without rules; "one bond" where the pair had already divided) | The checks they tripped |
 
 ## Instrument verification
 
@@ -90,7 +99,8 @@ machine. **Not checked:** Safari, Windows or macOS browsers, screen readers, sma
 
 ## Not yet done
 
-- `bond.pair`: pinned on Linux only until CI runs; not shown in the studio or the run series; never run with a registered design.
+- `bond.pair`, `bond.joint_division`, lock and key: pinned on Linux only until CI runs; not shown in the studio; never run with a registered design.
+- The DR-029 measures are checked on hand-built examples and for wiring only. Whether they discriminate (arms against nulls) is not known.
 - No independent review of the code (a separate bug sweep is planned; see `docs/BUG-SWEEP.md`).
 - Hostile-input testing of the checkpoint decoder is limited to hand-written cases (no fuzzing).
 - Performance measured on one laptop.

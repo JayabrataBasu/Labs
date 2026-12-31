@@ -1,7 +1,8 @@
 //! Writing observation windows: the last `count` windows of `window` ticks of a run.
 //!
 //! Each window directory `obs/window-<start>-<end>/` holds the entities at its start and end,
-//! the flows between entities and sites during it, its births and deaths, and its bonds.
+//! the flows between entities and sites during it, what entities handed each other directly, its births
+//! and deaths, and its bonds.
 use crate::run::{entity_table, write_text};
 use lab_core::{BondEnd, Engine, LabError, Observation, State};
 use serde_json::json;
@@ -59,6 +60,8 @@ impl Windows {
             let deaths: String = seen.deaths.iter().map(|d| format!("{},{}\n", d.tick, d.id)).collect();
             write_text(&dir.join("deaths.csv"), &format!("tick,id\n{deaths}"))?;
             write_text(&dir.join("bonds.csv"), &bond_table(state, &seen.bond_ends))?;
+            let handed: String = seen.handovers.iter().map(|((from, to, resource), amount)| format!("{from},{to},{resource},{amount}\n")).collect();
+            write_text(&dir.join("handovers.csv"), &format!("from,to,resource,amount\n{handed}"))?;
             let meta = json!({
                 "start": *start, "end": state.tick, "width": state.topo.width, "height": state.topo.n_sites() / state.topo.width,
                 "wrap": state.topo.wrap, "resources": resources,

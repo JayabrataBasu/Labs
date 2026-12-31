@@ -7,7 +7,7 @@ import math
 import random
 import statistics
 
-from . import assortment, bonds, capability, data, flux, groups, price
+from . import assortment, bonds, capability, data, flux, groups, organization, price
 
 FLOW_KEYS = ("cross_supply_share", "mutual_pairs", "mutual_fraction", "mutual_fraction_n4", "groups_d1", "largest_group_d1",
              "groups_d2", "mean_group_size_d2", "detector_agreement", "encapsulation", "specialization")
@@ -218,6 +218,7 @@ def analyse_run(run_dir, config, settings):
         previous = (pairs, potential)
         if bonds.has_bond_rule(config):
             row.update(bonds.measure(window, chemistry))
+            row.update(organization.measure(window, chemistry))
         rows.append({"start": window.start, "end": window.end, **row})
     if not rows:
         raise ValueError(f"{run_dir} has no observation windows")

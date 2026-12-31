@@ -1,0 +1,38 @@
+# EXPLORATORY positive control (DR-027): with complementary specialists and no other supply route, does bond sharing keep
+# the population alive? Expected to by construction. Nothing is registered.
+name = "bonds-control-explore"
+base_config = "../configs/bonds-control.toml"
+ticks = 3000
+series_every = 100
+threads = 1
+seeds = [1, 2, 3, 4, 5]
+primary_outcome = "entities"
+aim = "Check that bond sharing can matter at all: a world where only the bond can carry the missing product."
+estimand = "Per arm, the distribution over seeds of bonded fraction, bond lifetime and complementary share, averaged over the observed windows."
+analysis_plan = "Exploratory: no inference. Compare final entities and bond statistics per arm over seeds; the prediction (intact above no_bond_sharing) was written before the run."
+
+[observe]
+window = 100
+count = 10
+flux_radius = 1
+contact_radius = 0
+min_share = 0.05
+min_fraction = 0.05
+permutations = 20
+shuffle_seed = 1
+counterfactual_pairs = 0
+counterfactual_ticks = 100
+max_flux_pairs = 0
+keep_raw = false
+
+[[arms]]
+name = "intact"
+transforms = []
+
+[[arms]]
+name = "random_bonding"
+transforms = [{ name = "null.random_bonding" }]
+
+[[arms]]
+name = "no_bond_sharing"
+transforms = [{ name = "null.no_bond_sharing" }]
