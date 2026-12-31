@@ -97,3 +97,27 @@ Data: `data/rq1c-explore-*.csv`. Means over seeds.
 
 Consequence: synergy registered for the symmetric world only (`rq1c-synergy.toml`); groups measured through containment
 (`rq1b-containment.toml`); who-fed-whom descriptive. A later review found the first synergy design flawed (see RQ1-REPORT).
+
+## Bonds (DR-027, 2027-01-01): do partnerships do anything yet?
+
+One round for a new question: `configs/bonds.toml`, seeds 1 to 5, 3,000 ticks, ten windows over ticks 2,000 to 3,000. The settings of
+`bond.pair` were fixed before the first run and not changed. Specification: `experiments/bonds-explore.toml`. Data:
+`data/bonds-explore-summary.csv`. Means over seeds (range).
+
+| Measure | intact | random_bonding | no_bond_sharing |
+|---|---|---|---|
+| Entities bonded | 0.12 (0.09 to 0.14) | 0.79 (0.79 to 0.79) | 0.10 (0.08 to 0.12) |
+| Lifetime of ended bonds, ticks | 51.3 (50.9 to 51.9) | 49.1 (48.9 to 49.4) | 51.7 (50.7 to 52.3) |
+| Partners complementary | 0.105 (0.094 to 0.116) | 0.134 (0.125 to 0.144) | 0.109 (0.098 to 0.132) |
+| Same, among all pairs on a site | 0.186 (0.166 to 0.201) | 0.161 (0.152 to 0.173) | 0.186 (0.177 to 0.199) |
+| Entities at the end | 5152 (5104 to 5177) | 5492 (5438 to 5567) | 5160 (5132 to 5196) |
+
+- **No visible effect of sharing.** Intact and no_bond_sharing overlap on every measure above.
+- **Bonds last as long as the settings say.** Breaking (0.01) plus the random death of either partner (0.005 each) gives about 50 ticks.
+- **Partners are complementary less often than chance,** in every arm. That fits tags and co-residence pairing relatives, but
+  this was not tested. Sharing is not the cause, since the arm without it shows the same.
+- Bind genes became rarer over the run in the intact and no_bond_sharing arms (1,785 and 1,903 left at tick 3,000, against 4,110 under random
+  bonding). Why is not known. Bonded fractions may therefore still have been falling.
+- The random arm differs in the number of bonds as well as in who bonds, so its larger population cannot be put down to either.
+
+Nothing here is a result, and nothing was registered. Five seeds and one setting cannot rule out an effect elsewhere.

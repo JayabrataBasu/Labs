@@ -45,6 +45,7 @@ class Window(NamedTuple):
     flows: list
     births: list  # (tick, child, mother)
     deaths: list  # (tick, id)
+    bonds: list = ()  # (a, b, formed, ended): ended during the window, or None = alive at its end
 
 
 def parse_genome(text):
@@ -81,12 +82,20 @@ def _ints(path):
         return [tuple(map(int, line.split(","))) for line in f]
 
 
+def read_bonds(path):
+    """(a, b, formed, ended or None) per bond; windows written before bonds existed have no such file."""
+    if not path.exists():
+        return []
+    with open(path, newline="") as f:
+        return [(int(r["a"]), int(r["b"]), int(r["formed"]), int(r["ended"]) if r["ended"] else None) for r in csv.DictReader(f)]
+
+
 def read_window(directory):
     d = Path(directory)
     meta = json.loads((d / "meta.json").read_text())
     return Window(meta["start"], meta["end"], meta["width"], meta["height"], meta["wrap"], meta["resources"],
                   read_entities(d / "entities-start.csv"), read_entities(d / "entities-end.csv"),
-                  [Flow(*row) for row in _ints(d / "flows.csv")], _ints(d / "births.csv"), _ints(d / "deaths.csv"))
+                  [Flow(*row) for row in _ints(d / "flows.csv")], _ints(d / "births.csv"), _ints(d / "deaths.csv"), read_bonds(d / "bonds.csv"))
 
 
 def windows(run_dir):

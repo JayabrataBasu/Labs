@@ -48,6 +48,13 @@ fn rule_text(kind: usize, stream: usize, resource: usize, a: u64, b: u64, k: usi
         10 => ("containment.bind", format!("probability_ppm = {}, max_guests = {}", a % 1_000_001, b % 5)),
         11 => ("containment.share", format!("resources = [\"{r}\"], divisor = {}", 1 + a % 5)),
         12 => ("containment.release", format!("probability_ppm = {}", a % 300_000)),
+        13 => (
+            "bond.pair",
+            format!(
+                "match = \"{}\", form_ppm = {}, break_ppm = {}, resources = [\"{r}\"], share_ppm = {}, comove = {}, upkeep = {{ resource = \"R0\", amount = {}, to = \"{}\" }}",
+                if a.is_multiple_of(2) { "tag" } else { "any" }, a % 1_000_001, b % 300_000, b % 1_000_001, b.is_multiple_of(2), a % 3, if a.is_multiple_of(5) { "site" } else { "sink" }
+            ),
+        ),
         _ => (
             "containment.partition",
             format!("probability_ppm = {}, mode = \"{}\", max_guests = {}", a % 1_000_001, if b.is_multiple_of(2) { "random" } else { "lineage" }, b % 5),
@@ -62,10 +69,10 @@ fn rule_text(kind: usize, stream: usize, resource: usize, a: u64, b: u64, k: usi
 }
 
 fn world() -> impl Strategy<Value = World> {
-    let kinds = proptest::sample::subsequence((0usize..14).collect::<Vec<_>>(), 1..=14).prop_shuffle();
+    let kinds = proptest::sample::subsequence((0usize..15).collect::<Vec<_>>(), 1..=15).prop_shuffle();
     (
         (3u32..=40, 3u32..=40, any::<bool>(), 1usize..=3, 0u64..=300),
-        (kinds, proptest::collection::vec((0usize..3, any::<u64>(), any::<u64>()), 14)),
+        (kinds, proptest::collection::vec((0usize..3, any::<u64>(), any::<u64>()), 15)),
         (0u64..=i64::MAX as u64, 1u32..=40, any::<usize>(), any::<u32>()),
         (proptest::collection::vec(0u64..=20, 3), proptest::collection::vec(0u64..=5, 3)),
     )
@@ -216,7 +223,7 @@ proptest! {
     }
 
     #[test]
-    fn prop_entities_sorted_and_containment_one_level(w in world()) {
+    fn prop_entities_sorted_containment_one_level_and_bonds_mutual(w in world()) {
         let (cfg, _) = config(&w);
         let e = engine(&cfg, 2);
         let mut s = initial_state(&cfg).unwrap();
@@ -228,6 +235,12 @@ proptest! {
                 // The host is alive, free and at the same site.
                 let host = s.host_of(i).map(|h| &s.entities[h]);
                 prop_assert!(host.is_some_and(|h| h.parent.is_none() && h.site == x.site), "entity {} in {:?}", x.id, x.parent);
+            }
+            for (&id, bond) in &s.bonds {
+                // Bonds are mutual, between living entities that neither are nor have guests.
+                prop_assert_eq!(s.bonds.get(&bond.partner).map(|b| b.partner), Some(id));
+                prop_assert!(s.index_of(id).is_some_and(|i| s.entities[i].parent.is_none()));
+                prop_assert!(s.entities.iter().all(|x| x.parent != Some(id)));
             }
             prop_assert_eq!(s.genomes.len(), s.entities.len());
             prop_assert_eq!(s.entities.len() as u64, cfg.init.founders.iter().map(|f| f.count).sum::<u64>() + s.births - s.deaths);

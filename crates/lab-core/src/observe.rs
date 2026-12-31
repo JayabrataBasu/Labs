@@ -31,6 +31,16 @@ pub struct Death {
     pub id: u64,
 }
 
+/// A partnership that ended, by breaking or by the death of a partner. `a < b`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct BondEnd {
+    pub tick: u64,
+    pub a: u64,
+    pub b: u64,
+    /// Tick during which it had formed.
+    pub since: u64,
+}
+
 /// Merge flows once this many unmerged records have piled up, to bound memory.
 const COALESCE_AFTER: usize = 1 << 20;
 
@@ -41,6 +51,7 @@ pub struct Observation {
     merged: usize,
     pub births: Vec<Birth>,
     pub deaths: Vec<Death>,
+    pub bond_ends: Vec<BondEnd>,
 }
 
 impl Observation {

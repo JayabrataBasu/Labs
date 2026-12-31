@@ -1,0 +1,38 @@
+# EXPLORATORY (DR-027): do partnerships form, last and join complementary genomes, and does that depend on the tag or
+# on sharing? The values of bond.pair were set before the first run and are not tuned here. Nothing is registered.
+name = "bonds-explore"
+base_config = "../configs/bonds.toml"
+ticks = 3000
+series_every = 100
+threads = 1
+seeds = [1, 2, 3, 4, 5]
+primary_outcome = "entities"
+aim = "Describe how common bonds are, how long they last and whether partners are complementary, in the intact world and two nulls."
+estimand = "Per arm, the distribution over seeds of bonded fraction, bond lifetime and complementary share, averaged over the observed windows."
+analysis_plan = "Exploratory: no inference. Windows cover ticks 2000 to 3000. Complementary shares are read against the share among all pairs on a site."
+
+[observe]
+window = 100
+count = 10
+flux_radius = 1
+contact_radius = 0
+min_share = 0.05
+min_fraction = 0.05
+permutations = 20
+shuffle_seed = 1
+counterfactual_pairs = 0
+counterfactual_ticks = 100
+max_flux_pairs = 0
+keep_raw = false
+
+[[arms]]
+name = "intact"
+transforms = []
+
+[[arms]]
+name = "random_bonding"
+transforms = [{ name = "null.random_bonding" }]
+
+[[arms]]
+name = "no_bond_sharing"
+transforms = [{ name = "null.no_bond_sharing" }]

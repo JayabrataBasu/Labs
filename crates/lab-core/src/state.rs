@@ -1,5 +1,6 @@
 //! The complete simulation state. Everything a run depends on is in here or in the config.
 use crate::{LabError, Topology};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EntityMeta {
@@ -11,6 +12,16 @@ pub struct EntityMeta {
     pub mother: Option<u64>,
     /// Tick during which the entity was created (0 for founders).
     pub born: u64,
+}
+
+/// One side of a partnership between two free entities (DR-027). The relation is symmetric: if `a`
+/// has a bond with partner `b`, then `b` has one with partner `a` and the same `since`. It says only
+/// who is tied to whom; what a tie does is up to the rules that read it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bond {
+    pub partner: u64,
+    /// Tick during which the bond formed.
+    pub since: u64,
 }
 
 /// What a gene does (DR-006). Stored as one byte in checkpoints.
@@ -87,6 +98,9 @@ pub struct State {
     pub ent_stock: Vec<u64>,
     /// One genome per entity, aligned with `entities`. Empty genomes are allowed.
     pub genomes: Vec<Vec<Gene>>,
+    /// Partnerships by entity id, both directions present. Empty in worlds without a bond rule, and
+    /// then absent from the canonical bytes, so such worlds hash as they did before bonds existed.
+    pub bonds: BTreeMap<u64, Bond>,
     pub ledger: Ledger,
     pub next_entity_id: u64,
     /// Cumulative counts of entities created after tick 0 and of entities removed.
@@ -105,6 +119,18 @@ impl State {
     /// Index of the entity that contains entity `index`, if any.
     pub fn host_of(&self, index: usize) -> Option<usize> {
         self.entities[index].parent.and_then(|id| self.index_of(id))
+    }
+
+    /// Index of the partner of entity `index`, if it is bonded.
+    pub fn partner_of(&self, index: usize) -> Option<usize> {
+        self.bonds.get(&self.entities[index].id).and_then(|b| self.index_of(b.partner))
+    }
+
+    /// Ends the bond of entity `id`, if any, and returns it as `(lower id, higher id, since)`.
+    pub(crate) fn dissolve_bond(&mut self, id: u64) -> Option<(u64, u64, u64)> {
+        let Bond { partner, since } = self.bonds.remove(&id)?;
+        self.bonds.remove(&partner);
+        Some((id.min(partner), id.max(partner), since))
     }
 
     /// Builds a tick-0 state of entities without genes and validates its internal consistency.
@@ -140,6 +166,7 @@ impl State {
             entities,
             ent_stock,
             genomes,
+            bonds: BTreeMap::new(),
             ledger: Ledger::zero(k),
             next_entity_id,
             births: 0,
@@ -190,6 +217,17 @@ impl State {
                 return Err(format!("entity {} is contained in {parent}, which is not a free entity at the same site", e.id));
             }
         }
+        for (&id, bond) in &self.bonds {
+            if bond.partner == id || self.bonds.get(&bond.partner) != Some(&Bond { partner: id, since: bond.since }) {
+                return Err(format!("the bond of entity {id} with {} is not mutual", bond.partner));
+            }
+            if self.index_of(id).is_none_or(|i| self.entities[i].parent.is_some()) {
+                return Err(format!("entity {id} has a bond but is not a living free entity"));
+            }
+        }
+        if let Some(e) = self.entities.iter().find(|e| e.parent.is_some_and(|p| self.bonds.contains_key(&p))) {
+            return Err(format!("entity {} is contained in an entity that has a bond", e.id));
+        }
         if let Some(e) = self.entities.last() {
             if e.id >= self.next_entity_id {
                 return Err("next_entity_id must exceed every existing id".into());
@@ -225,7 +263,8 @@ impl State {
             i += 1;
             kept[(i - 1) / k]
         });
-        // Guests whose host was removed are free again.
+        // Partners and guests of the removed are free again.
+        self.bonds.retain(|id, bond| keep.binary_search(id).is_ok() && keep.binary_search(&bond.partner).is_ok());
         for e in &mut self.entities {
             if e.parent.is_some_and(|p| keep.binary_search(&p).is_err()) {
                 e.parent = None;

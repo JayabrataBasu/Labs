@@ -79,6 +79,18 @@ def dependencies(genome, chemistry):
     return frozenset(p for p in products(chemistry) if p in used and p in uptake and p not in built)
 
 
+def builds(genome, chemistry):
+    """Every product this genome can make from outside supply, leaked or not."""
+    return frozenset(_abilities(genome, chemistry)[2])
+
+
+def lacks(genome, chemistry):
+    """Every product this genome needs but cannot build, whether or not it has a gene to take it up."""
+    _, converts, built = _abilities(genome, chemistry)
+    used = chemistry.needs | {a for a, _ in converts}
+    return frozenset(p for p in products(chemistry) if p in used and p not in built)
+
+
 def leaked_dependencies(genome, chemistry):
     """The dependencies that living neighbours can meet by leaking."""
     return dependencies(genome, chemistry) & {b for _, b in leaky_reactions(chemistry)}

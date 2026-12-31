@@ -1,16 +1,29 @@
 //! One canonical byte form of the state: it is both the checkpoint format and the hash input.
 //! All integers are little-endian, so the bytes are identical on every platform.
-use crate::{EntityMeta, Gene, GeneKind, LabError, Ledger, State, Topology};
+use crate::{Bond, EntityMeta, Gene, GeneKind, LabError, Ledger, State, Topology};
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 
 /// Version 2 added genomes, lineage fields, conversion ledgers and birth/death counters.
 pub const FORMAT_VERSION: u32 = 2;
+/// Version 3 is version 2 followed by a section of bonds (DR-027). It is used only for states that have
+/// any, so every state has one byte form and states without bonds keep the bytes and hashes of version 2.
+pub const BONDS_FORMAT_VERSION: u32 = 3;
 const MAGIC: &[u8; 4] = b"LABS";
+
+/// The format version in which this state is written.
+pub fn format_version(state: &State) -> u32 {
+    if state.bonds.is_empty() {
+        FORMAT_VERSION
+    } else {
+        BONDS_FORMAT_VERSION
+    }
+}
 
 pub fn encode(state: &State, config_hash: &[u8; 32]) -> Vec<u8> {
     let mut out = Vec::with_capacity(64 + 8 * (state.site_stock.len() + state.ent_stock.len()) + 24 * state.entities.len());
     out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
+    out.extend_from_slice(&format_version(state).to_le_bytes());
     out.extend_from_slice(config_hash);
     put(&mut out, state.tick);
     put(&mut out, state.k as u64);
@@ -43,6 +56,12 @@ pub fn encode(state: &State, config_hash: &[u8; 32]) -> Vec<u8> {
     put_all(&mut out, &state.ledger.converted_in);
     put_all(&mut out, &state.ledger.converted_out);
     put_all(&mut out, &state.initial_total);
+    if !state.bonds.is_empty() {
+        put(&mut out, (state.bonds.len() / 2) as u64);
+        for (&a, bond) in state.bonds.iter().filter(|(&a, bond)| a < bond.partner) {
+            put_all(&mut out, &[a, bond.partner, bond.since]);
+        }
+    }
     out
 }
 
@@ -52,8 +71,8 @@ pub fn decode(bytes: &[u8]) -> Result<(State, [u8; 32]), LabError> {
         return Err(LabError::Codec("not a lab checkpoint (bad magic)".into()));
     }
     let version = r.u32()?;
-    if version != FORMAT_VERSION {
-        return Err(LabError::Codec(format!("checkpoint format version {version}, this build reads version {FORMAT_VERSION}")));
+    if version != FORMAT_VERSION && version != BONDS_FORMAT_VERSION {
+        return Err(LabError::Codec(format!("checkpoint format version {version}, this build reads versions {FORMAT_VERSION} and {BONDS_FORMAT_VERSION}")));
     }
     let mut config_hash = [0u8; 32];
     config_hash.copy_from_slice(r.take(32)?);
@@ -109,10 +128,11 @@ pub fn decode(bytes: &[u8]) -> Result<(State, [u8; 32]), LabError> {
     }
     let ledger = Ledger { influx: r.u64s(k)?, dissipated: r.u64s(k)?, converted_in: r.u64s(k)?, converted_out: r.u64s(k)? };
     let initial_total = r.u64s(k)?;
+    let bonds = if version == BONDS_FORMAT_VERSION { r.bonds()? } else { BTreeMap::new() };
     if r.remaining() != 0 {
         return Err(LabError::Codec(format!("{} unexpected trailing bytes", r.remaining())));
     }
-    let state = State { tick, k, topo, site_stock, entities, ent_stock, genomes, ledger, next_entity_id, births, deaths, initial_total };
+    let state = State { tick, k, topo, site_stock, entities, ent_stock, genomes, bonds, ledger, next_entity_id, births, deaths, initial_total };
     state.validate().map_err(LabError::Codec)?;
     Ok((state, config_hash))
 }
@@ -171,6 +191,27 @@ impl<'a> Reader<'a> {
             1 => Ok(Some(self.u64()?)),
             other => Err(LabError::Codec(format!("invalid option tag {other}"))),
         }
+    }
+    /// The bond section: a count of at least one, then `(a, b, since)` with `a < b`, ascending in `a`.
+    /// Whether the partners exist and are free is checked by `State::validate`.
+    fn bonds(&mut self) -> Result<BTreeMap<u64, Bond>, LabError> {
+        let bad = || LabError::Codec("malformed bond section".into());
+        let n = self.len()?;
+        if n == 0 {
+            return Err(bad());
+        }
+        let raw = self.u64s(n.checked_mul(3).ok_or_else(bad)?)?;
+        let mut bonds = BTreeMap::new();
+        let mut previous = None;
+        for bond in raw.as_chunks::<3>().0 {
+            let (a, b, since) = (bond[0], bond[1], bond[2]);
+            let fresh = bonds.insert(a, Bond { partner: b, since }).is_none() && bonds.insert(b, Bond { partner: a, since }).is_none();
+            if a >= b || previous >= Some(a) || !fresh {
+                return Err(bad());
+            }
+            previous = Some(a);
+        }
+        Ok(bonds)
     }
     fn len(&mut self) -> Result<usize, LabError> {
         usize::try_from(self.u64()?).map_err(|_| LabError::Codec("length does not fit this platform".into()))

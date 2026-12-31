@@ -123,6 +123,32 @@ class ContainmentNulls(unittest.TestCase):
             transforms.apply(CROSSFEED, [{"name": "null.random_partition"}])
 
 
+class BondNulls(unittest.TestCase):
+    BONDS = tomllib.loads((ROOT / "configs" / "bonds.toml").read_text())
+
+    def changed(self, name):
+        """The settings a transform changed, as {key: (before, after)}, checking that nothing else did."""
+        before = json.loads(json.dumps(self.BONDS))
+        out = transforms.apply(self.BONDS, [{"name": name}])
+        self.assertEqual(self.BONDS, before, "the base config is not modified")
+        old, new = ([r for r in c["rules"] if r["id"] == "bond.pair"][0]["params"] for c in (before, out))
+        diff = {k: (old[k], new[k]) for k in old if old[k] != new[k]}
+        new.update(old)
+        self.assertEqual(out, before, "only bond.pair's settings differ")
+        return diff
+
+    def test_random_bonding_ignores_the_tag_at_the_same_rate(self):
+        self.assertEqual(self.changed("null.random_bonding"), {"match": ("tag", "any")})
+
+    def test_no_bond_sharing_only_stops_the_sharing(self):
+        self.assertEqual(self.changed("null.no_bond_sharing"), {"share_ppm": (200000, 0)})
+
+    def test_both_need_a_bond_rule(self):
+        for name in ("null.random_bonding", "null.no_bond_sharing"):
+            with self.assertRaisesRegex(ValueError, "bond.pair"):
+                transforms.apply(CROSSFEED, [{"name": name}])
+
+
 class Specs(unittest.TestCase):
     def make(self, extra="", seeds="[1001, 1002, 1003]"):
         d = Path(tempfile.mkdtemp())

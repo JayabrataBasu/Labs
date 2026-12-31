@@ -94,3 +94,29 @@ fn counterfactual_forks_measure_what_members_achieve_without_partners() {
     let (success, message) = lab(&["counterfactual", s(&ckpt), "--config", s(&w), "--sets", s(&dir.join("bad.json")), "--ticks", "1", "--threads", "1", "--out", s(&dir.join("x.json"))]);
     assert!(!success && message.contains("not alive"), "{message}");
 }
+
+#[test]
+fn bonds_alive_or_ended_in_a_window_are_listed_and_watching_changes_nothing() {
+    let dir = scratch("bonds");
+    let w = concat!(env!("CARGO_MANIFEST_DIR"), "/../../configs/bonds.toml");
+    let plain = ok(&["run", w, "--ticks", "60", "--threads", "1", "--out", s(&dir.join("a"))]);
+    let watched = ok(&["run", w, "--ticks", "60", "--threads", "4", "--out", s(&dir.join("b")), "--observe-window", "20", "--observe-count", "2"]);
+    assert_eq!(plain, watched, "same final hash");
+    let window = |name: &str| dir.join("b/obs").join(name);
+    let (first, last) = (window("window-0000000020-0000000040"), window("window-0000000040-0000000060"));
+    assert!(std::fs::read_to_string(first.join("bonds.csv")).unwrap().starts_with("a,b,formed,ended\n"));
+    let split = |d: &Path| rows(&d.join("bonds.csv")).into_iter().partition::<Vec<_>, _>(|r| r[3].is_empty());
+    let ((alive, _), (alive_later, ended_later)) = (split(&first), split(&last));
+    assert!(alive.len() > 20 && !ended_later.is_empty(), "{} alive, {} ended later", alive.len(), ended_later.len());
+    // Every bond alive at the end of one window is, in the next, either still alive or listed as ended.
+    for bond in &alive {
+        let same = |r: &&Vec<String>| r[..3] == bond[..3];
+        assert_eq!(alive_later.iter().filter(same).count() + ended_later.iter().filter(same).count(), 1, "{bond:?}");
+    }
+    assert!(ended_later.iter().all(|r| (40..60).contains(&r[3].parse::<u64>().unwrap())));
+    // Partners are entities alive at the window's end, each in one bond.
+    let living: std::collections::BTreeSet<String> = rows(&last.join("entities-end.csv")).into_iter().map(|e| e[0].clone()).collect();
+    let partners: Vec<&String> = alive_later.iter().flat_map(|r| &r[..2]).collect();
+    assert!(partners.iter().all(|p| living.contains(*p)));
+    assert_eq!(partners.iter().collect::<std::collections::BTreeSet<_>>().len(), partners.len());
+}

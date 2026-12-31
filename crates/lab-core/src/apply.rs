@@ -14,17 +14,17 @@
 //!    goes at once to the entity's own site (or to the sink).
 //! 6. Moves and relocations take effect next, in proposal order. Contained entities cannot move
 //!    by themselves; they are carried to their host's site. Then attachments and detachments
-//!    take effect, in proposal order.
+//!    take effect, in proposal order, then bonds form and end, in proposal order (DR-027).
 //! 7. Deaths and births take effect last, in proposal order. A removed entity returns what
 //!    it holds to its host if it has a living one, else to its site (`recycle`), or dissipates
 //!    it; an entity removed earlier in the same step cannot divide. Guests of a removed host
-//!    become free.
+//!    become free, and so does the partner of a removed entity.
 //!
 //! Sites therefore never read each other's stocks while a rule is applied, which is what
 //! lets blocks of sites be processed on different threads with identical results.
-use crate::{leaked_amount, Birth, Death, Delta, EntityMeta, Flow, Gene, Holder, LabError, Observation, SiteIndex, State};
+use crate::{leaked_amount, Birth, Bond, BondEnd, Death, Delta, EntityMeta, Flow, Gene, Holder, LabError, Observation, SiteIndex, State};
 use rayon::prelude::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 /// What a block of sites hands back for the ordered finishing pass.
@@ -40,6 +40,12 @@ struct BlockOut {
     /// What moved, if anyone is watching.
     flows: Vec<Flow>,
     containment: Vec<Containment>,
+    bonds: Vec<BondChange>,
+}
+
+enum BondChange {
+    Form(u32, u32),
+    End(u32),
 }
 
 enum Containment {
@@ -123,6 +129,7 @@ fn process_block(ctx: &Context, block: Block) -> Result<BlockOut, LabError> {
         converted_out: zero(),
         flows: Vec::new(),
         containment: Vec::new(),
+        bonds: Vec::new(),
     };
     let outside = || LabError::Config("a delta's home site lies outside the site range the rule was asked to cover".into());
     // An entity-directed delta is at home in this block if the entity currently sits at one of its sites.
@@ -158,6 +165,18 @@ fn process_block(ctx: &Context, block: Block) -> Result<BlockOut, LabError> {
             Delta::Detach { guest } => {
                 at_home(guest)?;
                 out.containment.push(Containment::Detach(guest));
+            }
+            Delta::Bond { a, b } => {
+                at_home(a)?;
+                at_home(b)?;
+                if ctx.entities[a as usize].site != ctx.entities[b as usize].site || a == b {
+                    return Err(LabError::Config("a bond needs two entities at the same site".into()));
+                }
+                out.bonds.push(BondChange::Form(a, b));
+            }
+            Delta::Unbond { entity } => {
+                at_home(entity)?;
+                out.bonds.push(BondChange::End(entity));
             }
             Delta::Spawn { parent, ref genome } => {
                 at_home(parent)?;
@@ -379,6 +398,9 @@ pub(crate) fn apply_blocks(
         changed = true;
         apply_containment(state, &outs)?;
     }
+    if outs.iter().any(|out| !out.bonds.is_empty()) {
+        apply_bonds(state, &outs, observation.as_deref_mut())?;
+    }
     if outs.iter().any(|out| !out.life.is_empty()) {
         changed = true;
         let mut dead = vec![false; n_entities];
@@ -391,6 +413,7 @@ pub(crate) fn apply_blocks(
                             continue;
                         }
                         dead[e] = true;
+                        end_bond(state, state.entities[e].id, observation.as_deref_mut());
                         let site = state.entities[e].site as usize;
                         // `host_of` searches by id, which still works: nothing is removed from the list until later.
                         let host = state.host_of(e).filter(|&h| h < n_entities);
@@ -498,6 +521,9 @@ fn apply_containment(state: &mut State, outs: &[BlockOut]) -> Result<(), LabErro
         let new_parent = match host {
             Some(h) => {
                 let (g_id, h_meta) = (state.entities[guest].id, &state.entities[h]);
+                if state.bonds.contains_key(&g_id) || state.bonds.contains_key(&h_meta.id) {
+                    return Err(LabError::Config(format!("entity {g_id} cannot be contained in {}: one of them has a bond", h_meta.id)));
+                }
                 if h_meta.parent.is_some() || guests.get(&g_id).is_some_and(|&n| n > 0) {
                     return Err(LabError::Config(format!("entity {g_id} cannot be contained in {}: containment is one level deep", h_meta.id)));
                 }
@@ -512,6 +538,36 @@ fn apply_containment(state: &mut State, outs: &[BlockOut]) -> Result<(), LabErro
             *guests.entry(new).or_default() += 1;
         }
         state.entities[guest].parent = new_parent;
+    }
+    Ok(())
+}
+
+fn end_bond(state: &mut State, id: u64, observation: Option<&mut Observation>) {
+    if let Some((a, b, since)) = state.dissolve_bond(id) {
+        if let Some(seen) = observation {
+            seen.bond_ends.push(BondEnd { tick: state.tick, a, b, since });
+        }
+    }
+}
+
+fn apply_bonds(state: &mut State, outs: &[BlockOut], mut observation: Option<&mut Observation>) -> Result<(), LabError> {
+    let hosts: BTreeSet<u64> = state.entities.iter().filter_map(|e| e.parent).collect();
+    for change in outs.iter().flat_map(|out| &out.bonds) {
+        match *change {
+            BondChange::Form(a, b) => {
+                let ends = [a, b].map(|e| &state.entities[e as usize]);
+                let [a, b] = ends.map(|e| e.id);
+                if ends.iter().any(|e| e.parent.is_some() || hosts.contains(&e.id)) {
+                    return Err(LabError::Config(format!("entities {a} and {b} cannot bond: both must be free and without guests")));
+                }
+                if state.bonds.contains_key(&a) || state.bonds.contains_key(&b) {
+                    return Err(LabError::Config(format!("entities {a} and {b} cannot bond: one already has a bond")));
+                }
+                state.bonds.insert(a, Bond { partner: b, since: state.tick });
+                state.bonds.insert(b, Bond { partner: a, since: state.tick });
+            }
+            BondChange::End(entity) => end_bond(state, state.entities[entity as usize].id, observation.as_deref_mut()),
+        }
     }
     Ok(())
 }

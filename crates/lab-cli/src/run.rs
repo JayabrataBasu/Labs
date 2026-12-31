@@ -1,7 +1,7 @@
 //! Running, checkpointing and resuming a simulation, and writing its manifest.
 use lab_core::config::{self, Config};
 use crate::observe::{ObserveCfg, Windows};
-use lab_core::{decode, encode, state_hash, Engine, LabError, State, FORMAT_VERSION};
+use lab_core::{decode, encode, format_version, state_hash, Engine, LabError, State};
 use serde_json::json;
 use std::path::Path;
 use std::time::Instant;
@@ -128,7 +128,7 @@ pub fn execute(
         "git_dirty": env!("LAB_GIT_DIRTY"),
         "rustc": env!("LAB_RUSTC"),
         "target": env!("LAB_TARGET"),
-        "format_version": FORMAT_VERSION,
+        "format_version": format_version(&session.state),
         "config_text": session.config_text,
         "config_sha256": hex(&session.config_hash),
         "seed": session.cfg.seed,

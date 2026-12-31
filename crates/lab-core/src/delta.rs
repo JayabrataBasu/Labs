@@ -42,6 +42,10 @@ pub enum Delta {
     Attach { guest: u32, host: u32 },
     /// A contained entity becomes free.
     Detach { guest: u32 },
+    /// Two free, unbonded entities at the same site become partners (DR-027).
+    Bond { a: u32, b: u32 },
+    /// The entity's partnership ends; nothing happens if it has none.
+    Unbond { entity: u32 },
 }
 
 /// How much of `produced` leaks at `leak_ppm` parts per million. The whole part always leaks;

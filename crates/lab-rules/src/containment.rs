@@ -4,7 +4,7 @@
 //! - `containment.bind`: free entities on a site that express a `bind` gene may pair up if their
 //!   genes carry the same tag. Each eligible entity without guests tries, with a probability, to
 //!   become the guest of another; hosts that already have guests are preferred, up to `max_guests`.
-//!   Order is drawn afresh every tick.
+//!   Order is drawn afresh every tick. Partners in a bond (`bond.pair`) take no part in containment.
 //! - `containment.share`: for each listed resource, a share (`difference / divisor`) flows from the
 //!   richer to the poorer of each guest and host.
 //! - `containment.release`: each guest leaves with a probability.
@@ -47,13 +47,17 @@ fn check_ppm(cfg: &RuleCfg, ppm: u32) -> Result<(), LabError> {
 }
 
 /// Bit set of the tags of the bind genes an entity currently expresses at `site`.
-fn tags(state: &State, entity: usize, site: u32) -> u32 {
+pub(crate) fn tags(state: &State, entity: usize, site: u32) -> u32 {
     let stock = &state.site_stock[site as usize * state.k..][..state.k];
     state.genomes[entity]
         .iter()
         .filter(|g| g.kind == GeneKind::Bind && g.level > 0)
         .filter(|g| g.sense == SENSE_ALWAYS || stock[g.sense as usize] >= u64::from(g.threshold))
         .fold(0, |bits, g| bits | 1 << g.a)
+}
+
+fn bonded(state: &State, entity: usize) -> bool {
+    state.bonds.contains_key(&state.entities[entity].id)
 }
 
 /// Guests per resident of a site (indexed like `residents`).
@@ -104,7 +108,7 @@ impl Rule for Bind {
             let mut willing: Vec<(u32, usize, u32)> = residents
                 .iter()
                 .enumerate()
-                .filter(|(_, &e)| state.entities[e as usize].parent.is_none())
+                .filter(|(_, &e)| state.entities[e as usize].parent.is_none() && !bonded(state, e as usize))
                 .filter_map(|(i, &e)| {
                     let bits = tags(state, e as usize, site);
                     (bits != 0).then(|| (rng.draw(tick, state.entities[e as usize].id, 0)[0], i, bits))
@@ -271,12 +275,12 @@ impl Rule for Partition {
                 // guest stays where it is.
                 let target = if self.random {
                     let eligible: Vec<usize> = (0..residents.len())
-                        .filter(|&i| i != g && i != daughter && meta(i).id != host && meta(i).parent.is_none() && guests[i] < self.max_guests)
+                        .filter(|&i| i != g && i != daughter && meta(i).id != host && meta(i).parent.is_none() && !bonded(state, residents[i] as usize) && guests[i] < self.max_guests)
                         .filter(|&i| guests[i] > 0 || gained[i] || tags(state, residents[i] as usize, site) != 0)
                         .collect();
                     (!eligible.is_empty()).then(|| eligible[below(draw[1], eligible.len() as u32) as usize])
                 } else {
-                    (guests[daughter] < self.max_guests).then_some(daughter)
+                    (guests[daughter] < self.max_guests && !bonded(state, residents[daughter] as usize)).then_some(daughter)
                 };
                 if let Some(t) = target {
                     guests[t] += 1;

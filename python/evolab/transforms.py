@@ -22,6 +22,12 @@ null.no_sharing       - hosts and guests exchange nothing while alive: no contai
                         remains: a dead guest's stocks still return to its host.
 null.random_partition - at host division guests are re-assigned to random eligible hosts on the site,
                         so the association is not inherited.
+
+Partnership nulls (DR-027):
+null.random_bonding   - any two free, unpartnered entities on a site may bond, whatever their genes, with the same
+                        probability per proposed pair. More entities are eligible, so bonds are also more common:
+                        compare who is paired with whom, and not only totals, with the intact arm.
+null.no_bond_sharing  - partners share nothing. Bonds still form, break, cost their upkeep and move pairs together.
 """
 import copy
 
@@ -112,7 +118,23 @@ def random_partition(cfg, **_):
     return cfg
 
 
+def random_bonding(cfg, **_):
+    cfg = copy.deepcopy(cfg)
+    for rule in _need(cfg, "bond.pair", "to ignore its tags"):
+        rule["params"]["match"] = "any"
+    return cfg
+
+
+def no_bond_sharing(cfg, **_):
+    cfg = copy.deepcopy(cfg)
+    for rule in _need(cfg, "bond.pair", "to stop its sharing"):
+        rule["params"]["share_ppm"] = 0
+    return cfg
+
+
 REGISTRY = {
+    "null.random_bonding": random_bonding,
+    "null.no_bond_sharing": no_bond_sharing,
     "null.no_sharing": no_sharing,
     "null.random_partition": random_partition,
     "null.no_secretion": no_secretion,

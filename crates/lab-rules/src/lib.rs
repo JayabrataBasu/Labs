@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::float_arithmetic)]
 
+mod bond;
 mod containment;
 mod diffusion;
 mod environment;
@@ -42,6 +43,7 @@ pub const RULE_IDS: &[&str] = &[
     containment::SHARE_ID,
     containment::RELEASE_ID,
     containment::PARTITION_ID,
+    bond::PAIR_ID,
 ];
 
 /// What the world editor offers when a rule is added: `(id, one-line description, params as JSON)`.
@@ -52,6 +54,11 @@ pub const CATALOG: &[(&str, &str, &str)] = &[
     (containment::SHARE_ID, "Resources flow from the richer to the poorer of each guest and host", r#"{"resources":["$R0"],"divisor":4}"#),
     (containment::RELEASE_ID, "Guests leave their host with a probability", r#"{"probability_ppm":10000}"#),
     (containment::PARTITION_ID, "After a host divides, guests may move to the daughter (lineage) or anywhere (random)", r#"{"probability_ppm":500000,"mode":"lineage","max_guests":3}"#),
+    (
+        bond::PAIR_ID,
+        "Two free entities on a site may become partners, share resources and stay together (needs bind genes unless match is any)",
+        r#"{"match":"tag","form_ppm":100000,"break_ppm":10000,"resources":["$R0"],"share_ppm":200000,"comove":true,"upkeep":{"resource":"$R0","amount":0,"to":"sink"}}"#,
+    ),
     (influx::ID, "The outside world adds a resource to every site", r#"{"resource":"$R0","amount":2,"every":1}"#),
     (diffusion::ID, "Resource spreads to neighbouring sites", r#"{"resource":"$R0","divisor":8}"#),
     (environment::DECAY_ID, "A fraction of a resource at each site is lost", r#"{"resource":"$R0","divisor":20}"#),
@@ -121,6 +128,7 @@ fn build_one(cfg: &RuleCfg, resources: &[String], world: (u32, u32)) -> Result<B
         containment::SHARE_ID => Box::new(containment::Share::new(cfg, resources)?),
         containment::RELEASE_ID => Box::new(containment::Release::new(cfg)?),
         containment::PARTITION_ID => Box::new(containment::Partition::new(cfg)?),
+        bond::PAIR_ID => Box::new(bond::Pair::new(cfg, resources)?),
         other => return Err(LabError::Config(format!("unknown rule id {other:?}"))),
     };
     if cfg.version != rule.version() {

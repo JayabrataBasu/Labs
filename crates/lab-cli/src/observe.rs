@@ -1,9 +1,9 @@
 //! Writing observation windows: the last `count` windows of `window` ticks of a run.
 //!
 //! Each window directory `obs/window-<start>-<end>/` holds the entities at its start and end,
-//! the flows between entities and sites during it, and its births and deaths.
+//! the flows between entities and sites during it, its births and deaths, and its bonds.
 use crate::run::{entity_table, write_text};
-use lab_core::{Engine, LabError, Observation, State};
+use lab_core::{BondEnd, Engine, LabError, Observation, State};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
@@ -58,6 +58,7 @@ impl Windows {
             write_text(&dir.join("births.csv"), &format!("tick,child,mother\n{births}"))?;
             let deaths: String = seen.deaths.iter().map(|d| format!("{},{}\n", d.tick, d.id)).collect();
             write_text(&dir.join("deaths.csv"), &format!("tick,id\n{deaths}"))?;
+            write_text(&dir.join("bonds.csv"), &bond_table(state, &seen.bond_ends))?;
             let meta = json!({
                 "start": *start, "end": state.tick, "width": state.topo.width, "height": state.topo.n_sites() / state.topo.width,
                 "wrap": state.topo.wrap, "resources": resources,
@@ -67,4 +68,16 @@ impl Windows {
         }
         Ok(())
     }
+}
+
+/// Bonds that ended during the window, then bonds alive at its end (`ended` empty). `formed` and `ended` are ticks.
+fn bond_table(state: &State, ended: &[BondEnd]) -> String {
+    let mut text = String::from("a,b,formed,ended\n");
+    for e in ended {
+        text += &format!("{},{},{},{}\n", e.a, e.b, e.since, e.tick);
+    }
+    for (a, bond) in state.bonds.iter().filter(|(&a, bond)| a < bond.partner) {
+        text += &format!("{a},{},{},\n", bond.partner, bond.since);
+    }
+    text
 }

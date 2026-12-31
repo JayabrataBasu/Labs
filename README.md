@@ -86,6 +86,7 @@ the specification, base world or any expanded run config changed afterwards.
 | `blackqueen.toml` | Leaky production of two needed products; lineages may drop a step and depend on neighbours |
 | `blackqueen-symmetric.toml` | The same with two equivalent leaky pathways |
 | `containment.toml` | Entities may live inside one another (one level) |
+| `bonds.toml` | The symmetric world with partnerships between two free entities |
 | `positive-control.toml` | Two specialists built to depend on each other (instrument check) |
 | `negative-control.toml` | Self-sufficient entities with no leaks (instrument check) |
 
