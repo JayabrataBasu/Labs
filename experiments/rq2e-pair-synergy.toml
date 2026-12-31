@@ -1,0 +1,68 @@
+# REGISTERED design (DR-030), written before any run of this design. World bonds.toml: forked bonded pairs against their members without the bond and against matched unbonded control pairs (DR-009, DR-029).
+name = "rq2e-pair-synergy"
+base_config = "../configs/bonds.toml"
+ticks = 3000
+series_every = 500
+threads = 1
+seeds = [9401, 9402, 9403, 9404, 9405, 9406, 9407, 9408, 9409, 9410, 9411, 9412, 9413, 9414, 9415, 9416, 9417, 9418, 9419, 9420]
+primary_outcome = "bond_effect_h400"
+aim = "Do bonded pairs do better with the bond than without it, and better than matched unbonded pairs?"
+estimand = "Per arm, the mean over 20 seeds of bond_effect and bond_synergy_excess at horizons 100 and 400, from 20 forked pairs per run."
+analysis_plan = "Two-sided randomization tests over seeds, Holm adjustment within this spec, alpha 0.05, 95% percentile bootstrap interval. Supported = adjusted p below alpha and |estimate| at least the smallest effect (direction-free: read the sign); smaller than the threshold = interval inside it; otherwise inconclusive. Measures are averaged over the last eight 20-tick windows. Every result, null or not, is reported. Control pairs run without bond rules and match on interdependence type and product stock, not age or exact genes; bond_effect is the cleaner contrast. The smallest effect (5) is the unit of the descendant count and was fixed before any run."
+
+[inference]
+seed = 20270205
+resamples = 100000
+bootstrap_resamples = 10000
+alpha = 0.05
+
+[observe]
+window = 20
+count = 8
+flux_radius = 1
+contact_radius = 0
+min_share = 0.05
+min_fraction = 0.05
+permutations = 20
+shuffle_seed = 1
+counterfactual_pairs = 20
+counterfactual_ticks = [100, 400]
+max_flux_pairs = 0
+keep_raw = false
+
+[[arms]]
+name = "intact"
+transforms = []
+
+[[arms]]
+name = "no_bond_sharing"
+transforms = [{ name = "null.no_bond_sharing" }]
+
+[[hypotheses]]
+name = "E1_effect_h100"
+test = "against_zero"
+metric = "bond_effect_h100"
+arm = "intact"
+smallest_effect = 5
+
+[[hypotheses]]
+name = "E2_effect_h400"
+test = "against_zero"
+metric = "bond_effect_h400"
+arm = "intact"
+smallest_effect = 5
+
+[[hypotheses]]
+name = "E3_excess_h400"
+test = "against_zero"
+metric = "bond_synergy_excess_h400"
+arm = "intact"
+smallest_effect = 5
+
+[[hypotheses]]
+name = "E4_sharing_matters_h400"
+test = "difference"
+metric = "bond_effect_h400"
+arm = "intact"
+against = "no_bond_sharing"
+smallest_effect = 5

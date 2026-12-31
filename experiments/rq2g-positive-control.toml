@@ -1,0 +1,47 @@
+# REGISTERED design (DR-030), written before any run of this design. World bonds-control.toml: two fixed specialists and no route for the missing product except the bond. Expected by construction; a failure would mean the instrument is broken.
+name = "rq2g-positive-control"
+base_config = "../configs/bonds-control.toml"
+ticks = 2000
+series_every = 500
+threads = 1
+seeds = [9501, 9502, 9503, 9504, 9505, 9506, 9507, 9508, 9509, 9510, 9511, 9512]
+primary_outcome = "entities"
+aim = "Does the instrument detect a bond that must matter?"
+estimand = "Per arm, the mean over 12 seeds of final entities over ticks 1840 to 2000."
+analysis_plan = "Two-sided randomization tests over seeds, Holm adjustment within this spec, alpha 0.05, 95% percentile bootstrap interval. Supported = adjusted p below alpha and |estimate| at least the smallest effect (direction-free: read the sign); smaller than the threshold = interval inside it; otherwise inconclusive. Measures are averaged over the last eight 20-tick windows. Every result, null or not, is reported. Exploration (5 seeds) saw no_bond_sharing go extinct. If no_bond_sharing has no entities in every seed the test cannot vary in that arm; the verdict is then read from the counts."
+
+[inference]
+seed = 20270207
+resamples = 100000
+bootstrap_resamples = 10000
+alpha = 0.05
+
+[observe]
+window = 20
+count = 8
+flux_radius = 1
+contact_radius = 0
+min_share = 0.05
+min_fraction = 0.05
+permutations = 20
+shuffle_seed = 1
+counterfactual_pairs = 0
+counterfactual_ticks = 100
+max_flux_pairs = 0
+keep_raw = false
+
+[[arms]]
+name = "intact"
+transforms = []
+
+[[arms]]
+name = "no_bond_sharing"
+transforms = [{ name = "null.no_bond_sharing" }]
+
+[[hypotheses]]
+name = "G1_sharing_entities"
+test = "difference"
+metric = "entities"
+arm = "intact"
+against = "no_bond_sharing"
+smallest_effect = 250

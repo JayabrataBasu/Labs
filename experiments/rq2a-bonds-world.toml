@@ -1,0 +1,86 @@
+# REGISTERED design (DR-030), written before any run of this design. World bonds.toml (leak and recycling on, so the bond is not the only supply route): do partnerships pay, and do they join complementary partners?
+name = "rq2a-bonds-world"
+base_config = "../configs/bonds.toml"
+ticks = 6000
+series_every = 500
+threads = 1
+seeds = [9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009, 9010, 9011, 9012, 9013, 9014, 9015, 9016, 9017, 9018, 9019, 9020, 9021, 9022, 9023, 9024, 9025, 9026, 9027, 9028, 9029, 9030]
+primary_outcome = "entities"
+aim = "Do bonds change the population, and do partners differ from co-located pairs, where other supply routes exist?"
+estimand = "Per arm, the mean over 30 seeds of final entities and of bond measures over ticks 5840 to 6000."
+analysis_plan = "Two-sided randomization tests over seeds, Holm adjustment within this spec, alpha 0.05, 95% percentile bootstrap interval. Supported = adjusted p below alpha and |estimate| at least the smallest effect (direction-free: read the sign); smaller than the threshold = interval inside it; otherwise inconclusive. Measures are averaged over the last eight 20-tick windows. Every result, null or not, is reported. Exploration (5 seeds, 3000 ticks) saw no sharing effect; a null is a live outcome. A5 is expected by construction (bond share needs sharing)."
+
+[inference]
+seed = 20270201
+resamples = 100000
+bootstrap_resamples = 10000
+alpha = 0.05
+
+[observe]
+window = 20
+count = 8
+flux_radius = 1
+contact_radius = 0
+min_share = 0.05
+min_fraction = 0.05
+permutations = 20
+shuffle_seed = 1
+counterfactual_pairs = 0
+counterfactual_ticks = 100
+max_flux_pairs = 0
+keep_raw = false
+
+[[arms]]
+name = "intact"
+transforms = []
+
+[[arms]]
+name = "no_bond_sharing"
+transforms = [{ name = "null.no_bond_sharing" }]
+
+[[arms]]
+name = "random_bonding"
+transforms = [{ name = "null.random_bonding" }]
+
+[[arms]]
+name = "no_bonds"
+transforms = [{ name = "null.no_bonds" }]
+
+[[hypotheses]]
+name = "A1_sharing_entities"
+test = "difference"
+metric = "entities"
+arm = "intact"
+against = "no_bond_sharing"
+smallest_effect = 250
+
+[[hypotheses]]
+name = "A2_bonds_entities"
+test = "difference"
+metric = "entities"
+arm = "intact"
+against = "no_bonds"
+smallest_effect = 250
+
+[[hypotheses]]
+name = "A3_tag_choice_reciprocal"
+test = "difference"
+metric = "bond_reciprocal"
+arm = "intact"
+against = "random_bonding"
+smallest_effect = 0.05
+
+[[hypotheses]]
+name = "A4_tag_choice_specialization"
+test = "difference"
+metric = "bond_build_distance"
+arm = "intact"
+against = "random_bonding"
+smallest_effect = 0.05
+
+[[hypotheses]]
+name = "A5_bond_share_against_zero"
+test = "against_zero"
+metric = "boundary_bond_share"
+arm = "intact"
+smallest_effect = 0.02

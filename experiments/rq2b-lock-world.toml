@@ -1,0 +1,79 @@
+# REGISTERED design (DR-030), written before any run of this design. World bonds-lock.toml (founders are complementary specialists, bond.pair matches by complement, leak/recycling/mutation on): does lock-and-key choice pair the complementary and does the bond pay?
+name = "rq2b-lock-world"
+base_config = "../configs/bonds-lock.toml"
+ticks = 6000
+series_every = 500
+threads = 1
+seeds = [9101, 9102, 9103, 9104, 9105, 9106, 9107, 9108, 9109, 9110, 9111, 9112, 9113, 9114, 9115, 9116, 9117, 9118, 9119, 9120, 9121, 9122, 9123, 9124, 9125, 9126, 9127, 9128, 9129, 9130]
+primary_outcome = "entities"
+aim = "Does complement matching join complementary partners more than chance, and does the bond matter to the population?"
+estimand = "Per arm, the mean over 30 seeds of final entities and bond measures over ticks 5840 to 6000."
+analysis_plan = "Two-sided randomization tests over seeds, Holm adjustment within this spec, alpha 0.05, 95% percentile bootstrap interval. Supported = adjusted p below alpha and |estimate| at least the smallest effect (direction-free: read the sign); smaller than the threshold = interval inside it; otherwise inconclusive. Measures are averaged over the last eight 20-tick windows. Every result, null or not, is reported. Founders are already complementary, so B1 compares with random bonding (which ignores tags), not with zero."
+
+[inference]
+seed = 20270202
+resamples = 100000
+bootstrap_resamples = 10000
+alpha = 0.05
+
+[observe]
+window = 20
+count = 8
+flux_radius = 1
+contact_radius = 0
+min_share = 0.05
+min_fraction = 0.05
+permutations = 20
+shuffle_seed = 1
+counterfactual_pairs = 0
+counterfactual_ticks = 100
+max_flux_pairs = 0
+keep_raw = false
+
+[[arms]]
+name = "intact"
+transforms = []
+
+[[arms]]
+name = "random_bonding"
+transforms = [{ name = "null.random_bonding" }]
+
+[[arms]]
+name = "no_bond_sharing"
+transforms = [{ name = "null.no_bond_sharing" }]
+
+[[arms]]
+name = "no_bonds"
+transforms = [{ name = "null.no_bonds" }]
+
+[[hypotheses]]
+name = "B1_reciprocal_vs_random"
+test = "difference"
+metric = "bond_reciprocal"
+arm = "intact"
+against = "random_bonding"
+smallest_effect = 0.05
+
+[[hypotheses]]
+name = "B2_specialization_vs_random"
+test = "difference"
+metric = "bond_build_distance"
+arm = "intact"
+against = "random_bonding"
+smallest_effect = 0.05
+
+[[hypotheses]]
+name = "B3_bonds_entities"
+test = "difference"
+metric = "entities"
+arm = "intact"
+against = "no_bonds"
+smallest_effect = 250
+
+[[hypotheses]]
+name = "B4_sharing_entities"
+test = "difference"
+metric = "entities"
+arm = "intact"
+against = "no_bond_sharing"
+smallest_effect = 250

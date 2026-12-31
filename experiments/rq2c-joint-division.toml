@@ -1,0 +1,75 @@
+# REGISTERED design (DR-030), written before any run of this design. World bonds-joint.toml: Option B (pairs divide together) against Option A alone and against no bonds.
+name = "rq2c-joint-division"
+base_config = "../configs/bonds-joint.toml"
+ticks = 6000
+series_every = 500
+threads = 1
+seeds = [9201, 9202, 9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 9214, 9215, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230]
+primary_outcome = "entities"
+aim = "Does dividing as a pair change the population or the composition of bonds relative to bonds that only share?"
+estimand = "Per arm, the mean over 30 seeds of final entities and bond measures over ticks 5840 to 6000."
+analysis_plan = "Two-sided randomization tests over seeds, Holm adjustment within this spec, alpha 0.05, 95% percentile bootstrap interval. Supported = adjusted p below alpha and |estimate| at least the smallest effect (direction-free: read the sign); smaller than the threshold = interval inside it; otherwise inconclusive. Measures are averaged over the last eight 20-tick windows. Every result, null or not, is reported. Joint division is handicapped by design (two free places, waits for the slower partner), so a negative entity result may reflect crowding; it is not read as selection on pairs (no unit-of-selection measure exists)."
+
+[inference]
+seed = 20270203
+resamples = 100000
+bootstrap_resamples = 10000
+alpha = 0.05
+
+[observe]
+window = 20
+count = 8
+flux_radius = 1
+contact_radius = 0
+min_share = 0.05
+min_fraction = 0.05
+permutations = 20
+shuffle_seed = 1
+counterfactual_pairs = 0
+counterfactual_ticks = 100
+max_flux_pairs = 0
+keep_raw = false
+
+[[arms]]
+name = "joint"
+transforms = []
+
+[[arms]]
+name = "A_only"
+transforms = [{ name = "null.no_joint_division" }]
+
+[[arms]]
+name = "no_bonds"
+transforms = [{ name = "null.no_bonds" }]
+
+[[hypotheses]]
+name = "C1_joint_vs_A_entities"
+test = "difference"
+metric = "entities"
+arm = "joint"
+against = "A_only"
+smallest_effect = 250
+
+[[hypotheses]]
+name = "C2_joint_vs_nobonds_entities"
+test = "difference"
+metric = "entities"
+arm = "joint"
+against = "no_bonds"
+smallest_effect = 250
+
+[[hypotheses]]
+name = "C3_bonded_fraction"
+test = "difference"
+metric = "bonded_fraction"
+arm = "joint"
+against = "A_only"
+smallest_effect = 0.05
+
+[[hypotheses]]
+name = "C4_reciprocal"
+test = "difference"
+metric = "bond_reciprocal"
+arm = "joint"
+against = "A_only"
+smallest_effect = 0.05

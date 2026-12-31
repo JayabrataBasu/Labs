@@ -1,0 +1,93 @@
+# REGISTERED design (DR-030), written before any run of this design. World bonds.toml with a 50 percent cull at tick 3000 (Simon's near-decomposability as a prediction: bonded populations lose less or recover sooner). The series is recorded every 2 ticks, because a population can refill within about 5 ticks.
+name = "rq2d-resilience"
+base_config = "../configs/bonds.toml"
+ticks = 5600
+series_every = 2
+threads = 1
+seeds = [9301, 9302, 9303, 9304, 9305, 9306, 9307, 9308, 9309, 9310, 9311, 9312, 9313, 9314, 9315, 9316, 9317, 9318, 9319, 9320, 9321, 9322, 9323, 9324, 9325, 9326, 9327, 9328, 9329, 9330]
+primary_outcome = "resilience_entities_drop"
+aim = "Do bonded populations lose less to a cull, or recover sooner, than bond-free populations?"
+estimand = "Per arm, the mean over 30 seeds of the drop and recovery of entities after a 50 percent cull at tick 3000, relative to the mean of ticks 2800 to 3000."
+analysis_plan = "Two-sided randomization tests over seeds, Holm adjustment within this spec, alpha 0.05, 95% percentile bootstrap interval. Supported = adjusted p below alpha and |estimate| at least the smallest effect (direction-free: read the sign); smaller than the threshold = interval inside it; otherwise inconclusive. Measures are averaged over the last eight 20-tick windows. Every result, null or not, is reported. D5 is a manipulation check (does the cull do anything). resilience_entities_recovery_ticks is not tested directly because it is missing for runs that never recover; recovered and the bounded version are. A calm arm (no cull) gives the drift baseline."
+
+[inference]
+seed = 20270204
+resamples = 100000
+bootstrap_resamples = 10000
+alpha = 0.05
+
+[observe]
+window = 20
+count = 8
+flux_radius = 1
+contact_radius = 0
+min_share = 0.05
+min_fraction = 0.05
+permutations = 20
+shuffle_seed = 1
+counterfactual_pairs = 0
+counterfactual_ticks = 100
+max_flux_pairs = 0
+keep_raw = false
+
+[resilience]
+tick = 3000
+pre_window = 200
+horizon = 2500
+recovered_at = 0.9
+
+[[arms]]
+name = "intact_cull"
+transforms = [{ name = "perturb.cull", tick = 3000, probability_ppm = 500000, recycle = true }]
+
+[[arms]]
+name = "no_bonds_cull"
+transforms = [{ name = "null.no_bonds" }, { name = "perturb.cull", tick = 3000, probability_ppm = 500000, recycle = true }]
+
+[[arms]]
+name = "no_sharing_cull"
+transforms = [{ name = "null.no_bond_sharing" }, { name = "perturb.cull", tick = 3000, probability_ppm = 500000, recycle = true }]
+
+[[arms]]
+name = "intact_calm"
+transforms = []
+
+[[hypotheses]]
+name = "D1_drop"
+test = "difference"
+metric = "resilience_entities_drop"
+arm = "intact_cull"
+against = "no_bonds_cull"
+smallest_effect = 0.05
+
+[[hypotheses]]
+name = "D2_recovered"
+test = "difference"
+metric = "resilience_entities_recovered"
+arm = "intact_cull"
+against = "no_bonds_cull"
+smallest_effect = 0.1
+
+[[hypotheses]]
+name = "D3_recovery_bounded"
+test = "difference"
+metric = "resilience_entities_recovery_ticks_bounded"
+arm = "intact_cull"
+against = "no_bonds_cull"
+smallest_effect = 50
+
+[[hypotheses]]
+name = "D4_sharing_drop"
+test = "difference"
+metric = "resilience_entities_drop"
+arm = "intact_cull"
+against = "no_sharing_cull"
+smallest_effect = 0.05
+
+[[hypotheses]]
+name = "D5_cull_does_something"
+test = "difference"
+metric = "resilience_entities_drop"
+arm = "intact_cull"
+against = "intact_calm"
+smallest_effect = 0.05
