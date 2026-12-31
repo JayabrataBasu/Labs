@@ -294,7 +294,48 @@ transforms = []
         record = json.loads(spec.frozen_path(d / "spec.toml").read_text())
         record["analysis_sha256"] = "0" * 64
         spec.frozen_path(d / "spec.toml").write_text(json.dumps(record))
-        self.assertIn("the analysis code has changed since the spec was frozen", spec.verify_frozen(d / "spec.toml"))
+        self.assertTrue(any(m.startswith("the analysis code has changed since the spec was frozen") for m in spec.verify_frozen(d / "spec.toml")))
+
+    def test_the_registered_analysis_code_can_be_exported_after_the_code_moves_on(self):
+        d = self.make()
+        pkg = d / "python" / "evolab"
+        shutil.copytree(ROOT / "python" / "evolab", pkg, ignore=shutil.ignore_patterns("__pycache__"))
+        git = lambda *a: subprocess.run(["git", "-C", str(d), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True)
+        git("init", "-q")
+        git("add", ".")
+        git("commit", "-qm", "registered")
+        record = spec.freeze(d / "spec.toml", package=pkg)
+        self.assertIsNotNone(record["analysis_commit"])
+        git("add", ".")
+        git("commit", "-qm", "freeze record")
+        (pkg / "stats.py").write_text((pkg / "stats.py").read_text() + "\n# later change\n")
+        git("commit", "-qam", "analysis moves on")
+        self.assertNotEqual(spec.analysis_sha256(pkg), record["analysis_sha256"])
+        out = spec.export_analysis(d / "spec.toml", d / "export", package=pkg)
+        self.assertEqual(spec.analysis_sha256(out / "evolab"), record["analysis_sha256"])
+
+    def test_an_export_that_does_not_match_the_recorded_hash_is_refused(self):
+        d = self.make()
+        pkg = d / "python" / "evolab"
+        shutil.copytree(ROOT / "python" / "evolab", pkg, ignore=shutil.ignore_patterns("__pycache__"))
+        git = lambda *a: subprocess.run(["git", "-C", str(d), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True)
+        git("init", "-q")
+        git("add", ".")
+        git("commit", "-qm", "registered")
+        spec.freeze(d / "spec.toml", package=pkg)
+        fp = spec.frozen_path(d / "spec.toml")
+        record = json.loads(fp.read_text())
+        record["analysis_sha256"] = "0" * 64
+        fp.write_text(json.dumps(record))
+        with self.assertRaisesRegex(ValueError, "not the recorded"):
+            spec.export_analysis(d / "spec.toml", d / "export", package=pkg)
+
+    def test_a_dirty_analysis_tree_records_no_commit(self):
+        d = self.make()
+        pkg = d / "python" / "evolab"
+        shutil.copytree(ROOT / "python" / "evolab", pkg, ignore=shutil.ignore_patterns("__pycache__"))
+        subprocess.run(["git", "-C", str(d), "init", "-q"], check=True)
+        self.assertIsNone(spec.freeze(d / "spec.toml", package=pkg)["analysis_commit"], "nothing committed yet")
 
     def test_exploratory_runs_may_not_use_registered_seeds(self):
         d = self.make()

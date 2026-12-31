@@ -100,6 +100,7 @@ catalog. A rule only *proposes* changes; `lab-core` applies them and checks cons
 
 | | |
 |---|---|
+| Current state, claims and their status | `docs/STATE.md` |
 | Mission and working rules | `CLAUDE.md` |
 | Model description (ODD) | `docs/ODD.md` |
 | How the model and instruments were tested | `docs/TESTING.md` |

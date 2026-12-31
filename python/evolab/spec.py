@@ -50,9 +50,12 @@ design and the analysis plan cannot change after outcomes have been seen without
 """
 import copy
 import hashlib
+import io
 import itertools
 import json
 import re
+import subprocess
+import tarfile
 import tomllib
 from pathlib import Path
 
@@ -173,13 +176,57 @@ def frozen_path(spec_path):
     return p.with_suffix(".frozen.json")
 
 
-def analysis_sha256(folder=Path(__file__).resolve().parent):
+PACKAGE = Path(__file__).resolve().parent
+
+
+def analysis_sha256(folder=PACKAGE):
     """Hash of the analysis code (every .py file of this package), recorded at freezing and at run time."""
     parts = [p.name.encode() + b"\0" + p.read_bytes().replace(b"\r\n", b"\n") for p in sorted(Path(folder).glob("*.py"))]
     return sha256(b"\0".join(parts))
 
 
-def freeze(spec_path):
+def _git(folder, *args):
+    r = subprocess.run(["git", "-C", str(folder), *args], capture_output=True)
+    return r.stdout.decode().strip() if r.returncode == 0 else None
+
+
+def analysis_commit_now(folder=PACKAGE):
+    """The commit whose tree holds exactly the analysis code now on disk, or None (not in git, or files changed)."""
+    if _git(folder, "rev-parse", "--git-dir") is None:
+        return None
+    if _git(folder, "status", "--porcelain", "--", ".") != "":
+        return None
+    return _git(folder, "rev-parse", "HEAD")
+
+
+def export_analysis(spec_path, dest, package=PACKAGE):
+    """Writes the analysis code a frozen spec was registered with under `dest`; returns the PYTHONPATH to use.
+
+    The commit is the one recorded at freezing, or for older records the commit that added the frozen record.
+    The exported code is checked against the recorded hash, so a wrong export is an error and never silent."""
+    fp = frozen_path(spec_path)
+    record = json.loads(fp.read_text())
+    if not record.get("analysis_sha256"):
+        raise ValueError(f"{fp.name} has no analysis hash (it was frozen before hashes were recorded); check out the commit that froze it")
+    commit = record.get("analysis_commit") or _git(fp.resolve().parent, "log", "-1", "--format=%H", "--", fp.name)
+    if not commit:
+        raise ValueError(f"cannot find the commit of the analysis code for {fp.name}")
+    top = Path(_git(package, "rev-parse", "--show-toplevel"))
+    rel = Path(package).resolve().relative_to(top.resolve())
+    archive = subprocess.run(["git", "-C", str(top), "archive", commit, str(rel)], capture_output=True)
+    if archive.returncode != 0:
+        raise ValueError(f"git cannot export {rel} at {commit}: {archive.stderr.decode().strip()}")
+    dest = Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
+        tar.extractall(dest, filter="data")
+    got = analysis_sha256(dest / rel)
+    if got != record["analysis_sha256"]:
+        raise ValueError(f"the analysis code at {commit[:10]} hashes to {got[:12]}, not the recorded {record['analysis_sha256'][:12]}")
+    return dest / rel.parent
+
+
+def freeze(spec_path, package=PACKAGE):
     spec, text, base_path = load(spec_path)
     low = [s for s in spec["seeds"] if s < EXPLORATORY_SEED_LIMIT]
     if low:
@@ -187,7 +234,8 @@ def freeze(spec_path):
     base_text = base_path.read_text()
     runs = expand(spec, tomllib.loads(base_text))
     record = {"spec_sha256": sha256(text.encode()), "base_config_sha256": sha256(base_text.encode()),
-              "n_runs": len(runs), "run_config_sha256": run_hashes(runs), "analysis_sha256": analysis_sha256()}
+              "n_runs": len(runs), "run_config_sha256": run_hashes(runs), "analysis_sha256": analysis_sha256(package),
+              "analysis_commit": analysis_commit_now(package)}
     fp = frozen_path(spec_path)
     if fp.exists():
         old = json.loads(fp.read_text())
@@ -213,7 +261,8 @@ def verify_frozen(spec_path):
     if sha256(base_text.encode()) != record["base_config_sha256"]:
         problems.append("the base config has changed since the spec was frozen")
     if record.get("analysis_sha256") and record["analysis_sha256"] != analysis_sha256():
-        problems.append("the analysis code has changed since the spec was frozen")
+        problems.append("the analysis code has changed since the spec was frozen "
+                        "(`python -m evolab analysis <spec> --out DIR` exports the code it was registered with)")
     if not problems and run_hashes(expand(spec, tomllib.loads(base_text))) != record["run_config_sha256"]:
         problems.append("the expanded run configs differ from those frozen (transforms or code changed)")
     return problems

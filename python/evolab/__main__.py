@@ -1,4 +1,4 @@
-"""python -m evolab freeze|run|report|html|infer|check|calibrate ... (set PYTHONPATH=python)"""
+"""python -m evolab freeze|analysis|run|report|html|infer|check|calibrate ... (set PYTHONPATH=python)"""
 import argparse
 import json
 import sys
@@ -12,6 +12,9 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("freeze", help="record the spec and every run config; later changes are detected")
     p.add_argument("spec")
+    p = sub.add_parser("analysis", help="export the analysis code a frozen spec was registered with (checked against its hash)")
+    p.add_argument("spec")
+    p.add_argument("--out", required=True)
     p = sub.add_parser("run", help="run all arms x sweep points x seeds")
     p.add_argument("spec")
     p.add_argument("--out", required=True)
@@ -36,6 +39,8 @@ def main(argv=None):
     if a.cmd == "freeze":
         r = spec.freeze(a.spec)
         print(f"frozen {r['n_runs']} runs; spec sha256 {r['spec_sha256']}")
+    elif a.cmd == "analysis":
+        print(f"PYTHONPATH={spec.export_analysis(a.spec, a.out)}")
     elif a.cmd == "run":
         root = runner.run_experiment(a.spec, a.out, a.jobs, a.exploratory)
         print(f"results in {root}")

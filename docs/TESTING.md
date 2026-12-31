@@ -60,6 +60,7 @@ not random) and got tests of their own. All eight are now caught.
 | A daughter who bonded in the tick of her birth was offered guests by `containment.partition`, which stopped the run (fixed before any commit) | Property test over random worlds |
 | Cargo reused stale builds after the system clock was set back (2027-01-01); a replay check could have tested old code | Clippy rejecting code the tests accepted; cleared with `cargo clean -p` |
 | Leaked dependence was zero by construction in the symmetric neutral arm (fixed afterwards: now missing; no registered test used it) | Reading the registered results |
+| A registered spec could not be rerun once any analysis file changed (the hash covers the whole package) | Review of reproducibility, 2027-01-01 (fixed: DR-028, `evolab analysis`, tested on a scratch repo and on the committed second-round specs) |
 
 ## Instrument verification
 
