@@ -1,0 +1,20 @@
+[
+ {
+  "name": "H3_capability_loss_at_40000",
+  "point": "base",
+  "metric": "lacking_leaked",
+  "arm": "intact",
+  "against": "N3_neutral",
+  "smallest_effect": 0.05,
+  "n": 12,
+  "n_against": 12,
+  "missing": 0,
+  "estimate": 0.0053511981419063215,
+  "low": 0.0023548173014305007,
+  "high": 0.00855004500111245,
+  "p": 0.0014199858001419986,
+  "varies": true,
+  "p_adjusted": 0.0014199858001419986,
+  "verdict": "smaller than the threshold"
+ }
+]

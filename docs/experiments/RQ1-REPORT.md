@@ -1,7 +1,6 @@
 # RQ1 report: what changes evolved dependence in this model?
 
-2026-12-01. **Provisional:** the code and its tests have one author, and the independent bug sweep
-(`../BUG-SWEEP.md`) has not happened. Every statement is about this model with these numbers. None is a
+2026-12-01, updated 2027-01-01 (second round, DR-025 and DR-026). **Provisional:** the code and its tests have one author. An independent review and bug sweep have since run (`../BUG-SWEEP.md`); the second round below follows from them. Every statement is about this model with these numbers. None is a
 claim about organisms or organizations, and nothing here is claimed to be new.
 
 ## Design
@@ -88,11 +87,11 @@ values (200k, 10, 60) lie between. Full table below.
 
 | Contrast | Black Queen | Symmetric |
 |---|---|---|
-| H1 | 0 in all 8 cells, both arms | intact above N2 in 8 of 8 (N2 0.00 to 0.67) |
+| H1 | 0 in all 8 cells, both arms | intact above N2 in 8 of 8 (N2 0.00 to 0.67); see the H1 rivals below |
 | H2 | negative in 8 of 8, all far under 0.02 | negative in 8 of 8, -0.12 to -0.16 |
 | H4 | **sign not stable:** negative in 6, positive in 2 (-0.25 to +0.03) | positive in 8 of 8, +0.52 to +0.90 |
 
-H3 and H5 were **not** covered (no N3 or N1a arm). Gene cost, movement, inflow, yield, mutation rates, site
+The "8 of 8" counts overstate independence: in the N1b arm the decay divisor had no effect, so those cells are not independent replicates of one another. H3 and H5 were **not** covered (no N3 or N1a arm). Gene cost, movement, inflow, yield, mutation rates, site
 capacity, world size and run length were not varied in the registered design.
 
 ## What this cannot establish
@@ -106,16 +105,46 @@ capacity, world size and run length were not varied in the registered design.
   which does not depend on need). Analysis code now reports it as missing, but the data files here predate
   that change and still show 0 for that arm (`dependent_fraction_leaked`, `complementary`); do not read them.
 
-## Containment (RQ1b, exploratory, seeds 1 to 10, ticks 840 to 1,000)
+## Containment (RQ1b, exploratory, seeds 1 to 10, ticks 840 to 1,000; superseded by the second round)
 
 The measure is the share of fitness variance lying between host units, minus its chance expectation.
 
 - Intact +0.18 (0.14 to 0.23); random re-assignment of guests at division +0.19 (0.11 to 0.23): inheritance of
-  guests made no visible difference here.
+  guests made no visible difference here. **Withdrawn:** the random control could place guests on the daughter and on their own host, so it was not a fair control. See the corrected test below.
 - Without sharing -0.06, but with about 20 times as many contained entities, so the arms differ in more than
   sharing.
 - A guest that trades only with its host has its fate tied to the host's by rule, which could produce a
   positive excess with no evolved organization. This supports no claim.
+
+## Second round (registered 2027-01-01, DR-025 and DR-026)
+
+The first registered containment (RQ1b) and synergy (RQ1c) tests are **withdrawn** as tests. Their random-partition control was faulty, and synergy was measured at a single 100-tick horizon without control pairs. Data are kept in `data/rq1b-containment-withdrawn-*` and `data/rq1c-synergy-withdrawn-*`. The corrected designs ran on fresh seeds from a frozen binary snapshot; all runs finished, none failed. Data: `data/rq1b2-*`, `rq1c2-*`, `rq1d-*`, `rq1e-*`.
+
+**"Supported" means only that the effect is non-zero and larger than the threshold. It carries no direction. Read the sign.**
+
+| Test | Estimate (95% interval) | Verdict |
+|---|---|---|
+| RQ1b2 H1 between-host excess vs 0 (30 seeds) | +0.172 (0.162 to 0.182) | supported; near-guaranteed by the rules, a mechanism check |
+| RQ1b2 H2 inheritance of guests | -0.014 (-0.030 to +0.002) | smaller than the threshold |
+| RQ1b2 H3 sharing | +0.235 (0.225 to 0.245) | supported; confounded, the no-sharing arm holds about 20 times as many guests |
+| RQ1c2 S1 synergy excess, 100 ticks (20 seeds, symmetric) | +2.4 (1.4 to 3.6) | smaller than the threshold |
+| RQ1c2 S1 at 400 ticks | +196 (174 to 220) | supported, **by construction** |
+| RQ1c2 S1 at 1,000 ticks | +2,160 (1,980 to 2,340) | supported, **by construction** |
+| RQ1c2 S2 recycling (intact vs N1b, 400 ticks) | +92 (67 to 119) | supported |
+| RQ1c2 S3 living release (intact vs N1a, 400 ticks) | +50 (18 to 82) | supported |
+
+- **S1 is expected by construction:** only reciprocal pairs can supply each other, so a positive excess over control pairs shows the measure works. It is not evidence of emergent synergy. The first attempt's -3.6 was a single-horizon artefact of competition and is gone.
+- **Hoarding (RQ1d, storage capped at 240, 10,000 ticks, 20 seeds per world):**
+
+| World | H3 capability loss | H4 recycling | H5 living release |
+|---|---|---|---|
+| Black Queen | **-0.509** (-0.539 to -0.480), supported | -0.124, supported | +0.117, supported |
+| Symmetric | +0.238 (0.226 to 0.250), supported | +0.0145, smaller than the threshold | +0.0002, smaller than the threshold |
+
+  Capping did not remove the symmetric capability-loss gap, so hoarding alone does not explain it. In the Black Queen world the H3 sign is negative, the opposite of the symmetric world. Two worlds, two directions: no general claim follows.
+- **Run length (RQ1e, 40,000 ticks, 12 seeds per world, H3 only):** Black Queen -0.389 (supported); symmetric **+0.005** (0.002 to 0.009), smaller than the threshold. The symmetric gap of about +0.2 at 10,000 ticks is gone at 40,000. The RQ1 symmetric H3 result is a transient tied to run length, not a stable outcome. This confirms the review's suspicion, from registered data.
+- **Rival explanations still open for RQ1 H1 (symmetric):** drift alone may reach it, and the well-mixed null N2 changes population density, so intact-vs-N2 is not matched on density. Intact entities also hold about 1,660 of B and 1,677 of C against a division threshold of 120, an undisclosed driver that RQ1d partly addresses.
+- **Caveats:** RQ1d and RQ1e use different worlds, run lengths and N3 rates from RQ1, so they are compared descriptively, not tested against it. Nothing here establishes groups, coalitions or organization: no mechanism lets partnerships form (the review's main gap).
 
 ## Prior work (abstracts only)
 
