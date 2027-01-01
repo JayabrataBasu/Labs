@@ -120,7 +120,17 @@ def load(spec_path):
 
 
 def set_path(cfg, path, value):
-    """Sets one existing setting, failing if it does not exist. Paths are dotted:
+    node, key = _locate(cfg, path)
+    node[key] = value
+
+
+def get_path(cfg, path):
+    node, key = _locate(cfg, path)
+    return node[key]
+
+
+def _locate(cfg, path):
+    """Finds one existing setting, failing if it does not exist. Paths are dotted:
     `rules.<stream>.params.<key>[.<index>...]`, `init.founders.<index>.count`, `world.wrap`, ..."""
     parts = path.split(".")
     node, i = cfg, 0
@@ -141,7 +151,7 @@ def set_path(cfg, path, value):
 
     for part in parts[i:-1]:
         node = node[step(node, part)]
-    node[step(node, parts[-1])] = value
+    return node, step(node, parts[-1])
 
 
 def _paths(sweep):
@@ -159,6 +169,11 @@ def expand(spec, base_cfg):
     runs = []
     for arm in spec["arms"]:
         arm_cfg = transforms.apply(base_cfg, arm.get("transforms", []))
+        for sweep in sweeps:
+            for path in _paths(sweep):
+                if get_path(arm_cfg, path) != get_path(base_cfg, path):
+                    raise ValueError(f"arm {arm['name']!r}: a transform changes {path!r}, which sweep {_name(sweep)!r} would overwrite "
+                                     "(the arm would silently stop being what it says)")
         for point in itertools.product(*[s["values"] for s in sweeps]):
             for seed in spec["seeds"]:
                 cfg = copy.deepcopy(arm_cfg)

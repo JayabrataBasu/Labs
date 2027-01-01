@@ -8,7 +8,7 @@ Model discipline: every statement below is about what these rules and this stoch
 
 - The bond mechanism matters when it is the only route for a resource (G1, by construction).
 - In the worlds where other supply routes exist (leak, recycling), bonds and bond sharing had no effect on population size (A1, A2, B3, B4, C1, C2), and did not change the size of a shock or the recovery from it beyond a few ticks (D1, D3, D4).
-- Evolved bonds are rare (about 1% of entities bonded in `bonds.toml`, 0.2% with joint division), so most arm contrasts compare near-identical populations. That explains most null results and is itself a finding: in these worlds selection does not favour bonding.
+- Evolved bonds are rare at the end of a run (about 1% of entities bonded in `bonds.toml`, 0.2% with joint division), so most arm contrasts compare near-identical populations. The rarity is the end of a decline: in the intact arm the bonded share falls from 54% at tick 500 to 18% at 2,000, 6.8% at 3,000 and 0.9% at 6,000 (mean of 30 seeds, read from the saved series, after the battery, not registered). This is consistent with selection or drift removing the founders' bind gene where bonds do not pay, but it has not been tested as selection.
 - Forked bonded pairs did worse than the same pairs without the bond at 400 ticks (E2, -25 entities).
 - No hypothesis in this round supports "bonds produce synergy or resilience" outside the positive control and rule-imposed matching.
 
@@ -59,6 +59,7 @@ Arm means (entities at the last tick, 30 seeds): `bonds.toml` intact 5,133, no s
 
 ## Open
 
+- Selection on bonding itself: compare births per entity-tick of bonded and unbonded entities in the same window (a selection differential), and whether bonded share falls in the no-sharing and no-bonds-gene arms at the same rate. Needs a measure (not yet built) and a registration.
 - A follow-up registration on bond abundance: compare intact with random bonding thinned to matching bonded fraction, and vary upkeep. Requires a new design and owner approval.
 - Literature check for prior art on the management constructs (Thompson's interdependence types, near-decomposability) before any novelty claim (CLAUDE.md rule 9).
 - The Windows and macOS pins for the new worlds depend on CI for the newest commits.

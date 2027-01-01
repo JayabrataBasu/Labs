@@ -249,6 +249,18 @@ transforms = [{{ name = "null.no_secretion" }}]
         with self.assertRaises(ValueError):
             spec.expand(s, tomllib.loads(base.read_text()))
 
+    def test_a_sweep_may_not_overwrite_what_an_arm_transform_sets(self):
+        bonds = tomllib.loads((ROOT / "configs" / "bonds.toml").read_text())
+        sweep = {"name": "share", "paths": ["rules.14.params.share_ppm"], "values": [200000, 1000000]}
+        null_arm = {"name": "n", "transforms": [{"name": "null.no_bond_sharing"}]}
+        s = {"arms": [null_arm], "seeds": [1], "sweeps": [sweep]}
+        with self.assertRaises(ValueError) as caught:
+            spec.expand(s, bonds)
+        self.assertIn("transform", str(caught.exception))
+        # an arm whose transforms leave the swept setting alone is fine
+        s = {"arms": [{"name": "i", "transforms": []}], "seeds": [1], "sweeps": [sweep]}
+        self.assertEqual(len(spec.expand(s, bonds)), 2)
+
     def test_a_named_sweep_moves_several_settings_together(self):
         path = self.make('[[sweeps]]\nname = "leak"\npaths = ["rules.6.params.reactions.0.leak_ppm", "rules.6.params.reactions.1.leak_ppm"]\nvalues = [7, 9]\n')
         s, _, base = spec.load(path)

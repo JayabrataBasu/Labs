@@ -1,0 +1,43 @@
+# EXPLORATORY (after RQ2): evolved bonds were rare (about 1%) and did not pay where leak and recycling also carry B and C.
+# Does evolved bonding rise when the other route is removed (leak 0)? Nothing is registered.
+name = "bonds-cost-explore"
+base_config = "../configs/bonds.toml"
+ticks = 3000
+series_every = 100
+threads = 1
+seeds = [1, 2, 3, 4]
+primary_outcome = "entities"
+aim = "Find out whether evolved bonded fraction and population depend on how much the other supply route leaks."
+estimand = "Per point and arm, the distribution over seeds of bonded fraction and entities at the last tick."
+analysis_plan = "Exploratory: no inference; any pattern found must be registered anew before it is claimed."
+
+[observe]
+window = 100
+count = 10
+flux_radius = 1
+contact_radius = 0
+min_share = 0.05
+min_fraction = 0.05
+permutations = 20
+shuffle_seed = 1
+counterfactual_pairs = 0
+counterfactual_ticks = 100
+max_flux_pairs = 0
+keep_raw = false
+
+[[arms]]
+name = "intact"
+transforms = []
+
+[[arms]]
+name = "no_bond_sharing"
+transforms = [{ name = "null.no_bond_sharing" }]
+
+[[arms]]
+name = "random_bonding"
+transforms = [{ name = "null.random_bonding" }]
+
+[[sweeps]]
+name = "leak"
+paths = ["rules.8.params.reactions.0.leak_ppm", "rules.8.params.reactions.1.leak_ppm"]
+values = [0, 200000]

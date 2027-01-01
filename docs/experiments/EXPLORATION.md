@@ -131,3 +131,13 @@ Nothing here is a result, and nothing was registered. Five seeds and one setting
 **Second attempt:** intact 4,541 to 4,637 entities (all 5 seeds); `no_bond_sharing` **0 entities in all 5 seeds** (extinct); `random_bonding` equals intact (tags are identical in this world, so ignoring them changes nothing). Bonded fraction about 0.78.
 
 **Reading:** the bond and its measures can matter when the bond is the only supply route. This is true by construction and only shows the instrument works. It also explains the null in `bonds.toml`: there B and C reach a partner through the site (leak) and through recycled dead, so sharing through a bond is redundant. Whether bonds pay where such routes exist is the open question. Not registered.
+
+## Bond cost and leak (after RQ2, exploratory, seeds 1 to 4, 3,000 ticks)
+
+Question: does evolved bonding or population rise when the other supply route is removed (`leak_ppm` 0)? Spec `experiments/bonds-cost-explore.toml`, data `data/bonds-cost-explore-summary.csv`. Nothing is registered.
+
+Entities and bonded share at the last tick, mean of 4 seeds: leak 0: intact 5,154 (7.0%), no bond sharing 5,162 (5.9%), random bonding 5,516 (79%); leak 200,000: 5,164 (8.3%), 5,167 (6.4%), 5,506 (78%). Removing leakage changed nothing visible, and sharing still made no difference (recycling still carries B and C). Random bonding again ends about 350 entities higher.
+
+Read from the RQ2 series (not this sweep): the bonded share falls steadily over a run (54% at tick 500, 0.9% at 6,000). The 3,000-tick shares here are therefore a point on a decline, not a steady state.
+
+A first version of this sweep also swept `share_ppm` and gave identical hashes for the intact and no-sharing arms: the sweep overwrote the null's zero. `spec.expand` now refuses a sweep whose path an arm transform changes (test `test_a_sweep_may_not_overwrite_what_an_arm_transform_sets`). All existing specs still expand, none of them was affected.
