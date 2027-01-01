@@ -1,8 +1,8 @@
 # Project state
 
-The one place that says where everything stands. It links to evidence and does not repeat it. Updated 2027-01-01. If this file and another disagree, this file is wrong: fix it.
+The one place that says where everything stands. It links to evidence and does not repeat it. Updated 2027-01-02. If this file and another disagree, this file is wrong: fix it.
 
-**Stage:** the instrument is built and tested. Two rounds of registered experiments are done on two worlds. Partnership mechanisms (`bond.pair`, `bond.joint_division`) exist; the first has had exploratory runs only, the second none. Nothing here is a claim about real organisms or organizations (CLAUDE.md, model discipline).
+**Stage:** the instrument is built and tested. Two rounds of registered experiments are done on two worlds. Partnership mechanisms (`bond.pair`, `bond.joint_division`) exist; both have now had a registered round (`experiments/RQ2-REPORT.md`): no effect of bonds outside the positive control and rule-imposed matching. Nothing here is a claim about real organisms or organizations (CLAUDE.md, model discipline).
 
 ## Claims and their status
 
@@ -19,12 +19,13 @@ The one place that says where everything stands. It links to evidence and does n
 | Who-fed-whom | Descriptive only | DR-021, `EXPLORATION.md` | `cross_supply_share` does not discriminate from the neutral arm. |
 | `bond.pair` sharing has an effect | **Not shown** (exploratory, 5 seeds) | `EXPLORATION.md`, DR-027, `data/bonds-explore-*` | Intact equals no-sharing; partners are no more complementary than co-located pairs. Not registered. |
 | `bond.pair` can matter at all (positive control) | Exploratory, by construction | `EXPLORATION.md`, `data/bonds-control-explore-*` | The bond was the only supply route. Shows the instrument works, nothing more. |
-| Joint division, lock-and-key bonds (DR-029) | **Built, nothing run or registered** | DR-029, `configs/bonds-joint.toml`, `bonds-lock.toml` | Wiring runs only; no result may be read from them. |
-| Interdependence, specialization, boundary, recovery, bonded-pair synergy (DR-029) | **Measures built, nothing registered** | `organization.py`, `resilience.py`, `counterfactual.py` | Checked on hand-built cases; not yet shown to discriminate. |
+| Bonds and sharing raise population, buffer a shock or show pair synergy where other routes exist (DR-030, rq2a to rq2e) | **Not supported** | `RQ2-REPORT.md`, `data/rq2*` | Entities unchanged (A1, A2, B3, B4, C1, C2); cull drop and recovery differ by a few percent or ticks (D); forked bonded pairs do worse at 400 ticks (E2, -25). Evolved bonds are rare (about 1%). Cause of E2 untested. |
+| Bond positive control and complement matching (rq2g, rq2b B1/B2) | Registered, done, **by construction** | `RQ2-REPORT.md` | Instrument works; matching rule pairs complementary tags. Not discovery. |
+| Interdependence, specialization, boundary, recovery and bonded-pair synergy measures (DR-029) | Used in a registered round; discriminate where the rule forces structure | `RQ2-REPORT.md` | Recovery measure hit a ceiling (all runs recovered, D2 not evaluable). Reciprocal fraction from few bonds is noisy. |
 
 ## What exists
 
-- **Kernel and rules:** 21 rules, integer-only and deterministic, same hashes at any thread count. Catalog in `docs/ODD.md`; decisions DR-001 to DR-029 in `docs/DECISIONS.md`.
+- **Kernel and rules:** 21 rules, integer-only and deterministic, same hashes at any thread count. Catalog in `docs/ODD.md`; decisions DR-001 to DR-030 in `docs/DECISIONS.md`.
 - **Python layer:** freeze, run, report, infer, check, calibrate, and now `analysis` (below). Tests in `docs/TESTING.md`.
 - **Studio and editor:** local web pages. Not tested on macOS, Windows browsers, or small screens.
 - **Reviews:** independent review and two bug sweeps, `docs/BUG-SWEEP.md` (every finding is fixed or recorded as left alone, with a reason).

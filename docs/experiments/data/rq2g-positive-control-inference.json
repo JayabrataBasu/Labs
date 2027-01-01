@@ -1,0 +1,20 @@
+[
+ {
+  "name": "G1_sharing_entities",
+  "point": "base",
+  "metric": "entities",
+  "arm": "intact",
+  "against": "no_bond_sharing",
+  "smallest_effect": 250,
+  "n": 12,
+  "n_against": 12,
+  "missing": 0,
+  "estimate": 4578.5,
+  "low": 4554.083333333333,
+  "high": 4600.166666666667,
+  "p": 9.99990000099999e-06,
+  "varies": true,
+  "p_adjusted": 9.99990000099999e-06,
+  "verdict": "supported"
+ }
+]
