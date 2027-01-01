@@ -51,6 +51,7 @@ rules; several first drafts passed regardless of the behaviour and were rewritte
 | Command-line report rounded fractions to zero; an experiment spec had been committed empty | Following the README; loading every spec |
 | Studio charts could stop short of the last tick; the page stayed blank until a first request returned | Browser check in Firefox |
 | Analysis of well-mixed worlds ran the machine out of memory | The exploratory sweep itself |
+| The random partition control left about 90% of guests in the lineage; synergy had no control pairs; re-freezing overwrote registrations | Independent bug sweep and review, 2027-01-01 (fixed, with tests) |
 | Leaked dependence was zero by construction in the symmetric neutral arm (fixed afterwards: now missing; no registered test used it) | Reading the registered results |
 
 ## Instrument verification

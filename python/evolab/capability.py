@@ -92,6 +92,11 @@ def summary(genomes, chemistry, min_fraction):
     `min_fraction` depends on q while building p."""
     leaked = sorted({b for _, b in leaky_reactions(chemistry)})
     n = len(genomes)
+    if n == 0:  # an extinct population has no shares: missing, not zero
+        empty = dict.fromkeys(("dependent_fraction", "dependent_fraction_leaked", "lacking_leaked", "complementary"))
+        for p in products(chemistry):
+            empty[f"dependent_on_{p}"] = empty[f"builds_{p}"] = None
+        return empty
     cache, counts, sides = {}, dict.fromkeys(products(chemistry), 0), {}
     built_by = dict.fromkeys(counts, 0)
     any_dependent = any_leaked = lacking = 0

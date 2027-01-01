@@ -1,0 +1,143 @@
+# Black Queen world with limited storage (RQ1d).
+# Same as blackqueen.toml plus a storage cap: no entity holds more than 240 (twice the division threshold) of
+# E, F, B, C; the excess returns to its site. Streams 20 and up are the caps.
+# Black Queen world for RQ1 (DR-020). A flows in. Two essential products need two pathways:
+# A -> B -> E (energy: starvation) and A -> C -> F (needed, with E, to divide).
+# The first step of each pathway leaks a share of its product to the site. Founders can do
+# everything; whether lineages shed a step and live off neighbours' leaks is an outcome.
+# Sweeps refer to rules by stream number: 8 metabolism, 11 division, 12 movement.
+# Every resource lying on a site decays, so what the dead leave behind does not last, and division
+# spends building material, so what is needed must keep being made.
+schema_version = 2
+seed = 1
+
+[world]
+width = 48
+height = 48
+wrap = true
+resources = ["E", "F", "A", "B", "C"]
+
+[init]
+site_stock = [0, 0, 200, 0, 0]
+patches = []
+
+[[init.founders]]
+count = 800
+stock = [60, 60, 0, 0, 0]
+genome = [
+  { kind = "uptake", resource = "A", level = 60, sense = "always", threshold = 0 },
+  { kind = "convert", from = "A", to = "B", level = 30, sense = "always", threshold = 0 },
+  { kind = "convert", from = "A", to = "C", level = 30, sense = "always", threshold = 0 },
+  { kind = "uptake", resource = "B", level = 30, sense = "always", threshold = 0 },
+  { kind = "uptake", resource = "C", level = 30, sense = "always", threshold = 0 },
+  { kind = "convert", from = "B", to = "E", level = 30, sense = "always", threshold = 0 },
+  { kind = "convert", from = "C", to = "F", level = 30, sense = "always", threshold = 0 },
+]
+
+[[rules]]
+id = "influx.constant"
+version = 1
+stream = 1
+params = { resource = "A", amount = 120, every = 1 }
+
+[[rules]]
+id = "diffusion.integer"
+version = 1
+stream = 2
+params = { resource = "A", divisor = 8 }
+
+[[rules]]
+id = "diffusion.integer"
+version = 1
+stream = 3
+params = { resource = "B", divisor = 8 }
+
+[[rules]]
+id = "diffusion.integer"
+version = 1
+stream = 4
+params = { resource = "C", divisor = 8 }
+
+[[rules]]
+id = "decay.fraction"
+version = 1
+stream = 5
+params = { resource = "A", divisor = 20 }
+
+[[rules]]
+id = "decay.fraction"
+version = 1
+stream = 6
+params = { resource = "B", divisor = 10 }
+
+[[rules]]
+id = "decay.fraction"
+version = 1
+stream = 7
+params = { resource = "C", divisor = 10 }
+
+[[rules]]
+id = "decay.fraction"
+version = 1
+stream = 13
+params = { resource = "E", divisor = 10 }
+
+[[rules]]
+id = "decay.fraction"
+version = 1
+stream = 14
+params = { resource = "F", divisor = 10 }
+
+[[rules]]
+id = "metabolism.genes"
+version = 3
+stream = 8
+params = { energy = "E", base_cost = 1, gene_cost = 1, yield_num = 3, yield_den = 4, reactions = [{ from = "A", to = "B", leak_ppm = 200000 }, { from = "A", to = "C", leak_ppm = 200000 }, { from = "B", to = "E", leak_ppm = 0 }, { from = "C", to = "F", leak_ppm = 0 }], release_to = "site", guests_trade_with = "site" }
+
+[[rules]]
+id = "storage.cap"
+version = 1
+stream = 20
+params = { resource = "E", cap = 240, excess_to = "site" }
+
+[[rules]]
+id = "storage.cap"
+version = 1
+stream = 21
+params = { resource = "F", cap = 240, excess_to = "site" }
+
+[[rules]]
+id = "storage.cap"
+version = 1
+stream = 22
+params = { resource = "B", cap = 240, excess_to = "site" }
+
+[[rules]]
+id = "storage.cap"
+version = 1
+stream = 23
+params = { resource = "C", cap = 240, excess_to = "site" }
+
+[[rules]]
+id = "death.starvation"
+version = 1
+stream = 9
+params = { resource = "E", recycle = true }
+
+[[rules]]
+id = "death.random"
+version = 1
+stream = 10
+params = { probability_ppm = 5000, recycle = true }
+
+[[rules]]
+id = "reproduction.division"
+version = 3
+stream = 11
+params = { requires = [{ resource = "E", threshold = 120, consume = 60 }, { resource = "F", threshold = 120, consume = 60 }], site_capacity = 4, mutation = { point_ppm = 20000, point_magnitude = 5, retarget_ppm = 2000, duplicate_ppm = 2000, delete_ppm = 10000, max_genes = 16, kinds = ["uptake", "convert", "secrete"] } }
+
+[[rules]]
+id = "move.random"
+version = 1
+stream = 12
+params = { probability_ppm = 10000 }

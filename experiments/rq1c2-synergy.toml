@@ -1,0 +1,84 @@
+# REGISTERED design for RQ1c, second attempt (DR-026), world blackqueen-symmetric. The first attempt (rq1c-synergy,
+# seeds 4001 to 4030) is withdrawn: it tested synergy against zero at one 100-tick horizon, but two entities sharing one site's
+# stock score below zero whatever they do for each other, and the sign changes with the horizon (entities hold large stocks).
+# Now: synergy of reciprocal pairs minus synergy of matched control pairs (same site, both dependent, unable to supply each
+# other), at three horizons.
+name = "rq1c2-synergy"
+base_config = "../configs/blackqueen-symmetric.toml"
+ticks = 10000
+series_every = 500
+threads = 1
+seeds = [6001, 6002, 6003, 6004, 6005, 6006, 6007, 6008, 6009, 6010, 6011, 6012, 6013, 6014, 6015, 6016, 6017, 6018, 6019, 6020]
+primary_outcome = "synergy_excess_h400"
+aim = "Do reciprocal same-site pairs of complementary entities produce more descendants than same-site pairs that cannot supply each other, and does that depend on recycling of the dead or release by the living?"
+estimand = "Per arm, the mean over 20 seeds of the mean over up to 20 reciprocal pairs of the synergy (descendants and survivors together minus the two alone) minus the same mean over up to 20 control pairs, after 100, 400 and 1000 ticks, all other entities removed."
+analysis_plan = "Five hypotheses, two-sided randomization tests over seeds, Holm-adjusted at alpha 0.05, 95% percentile bootstrap intervals. Supported = adjusted p below alpha and |estimate| at least the smallest effect (5 descendants); smaller than the threshold = interval inside it; otherwise inconclusive. The horizons are declared, not chosen afterwards. Stated in advance: S1 is expected to be supported by construction (only reciprocal pairs can supply each other what division needs, so isolated reciprocal pairs outlast control pairs once stored material runs out; an exploratory smoke test showed this at 400 and 1000 ticks), so it checks that the measure reads supply where it exists and is not evidence of emergent synergy; the informative contrasts are S2 and S3. Confounds stated in advance: entities hold stocks far above what division needs, so a short horizon may reflect stored material, not supply; stocks are not equalised in the forks; control pairs differ from reciprocal pairs in genome as well as in supply."
+
+[inference]
+seed = 20270102
+resamples = 100000
+bootstrap_resamples = 10000
+alpha = 0.05
+
+[observe]
+window = 20
+count = 8
+flux_radius = 1
+contact_radius = 0
+min_share = 0.05
+min_fraction = 0.05
+permutations = 20
+shuffle_seed = 1
+counterfactual_pairs = 20
+counterfactual_ticks = [100, 400, 1000]
+max_flux_pairs = 0
+keep_raw = false
+
+[[arms]]
+name = "intact"
+transforms = []
+
+[[arms]]
+name = "N1a_no_secretion"
+transforms = [{ name = "null.no_secretion" }]
+
+[[arms]]
+name = "N1b_no_recycling"
+transforms = [{ name = "null.no_recycling" }]
+
+[[hypotheses]]
+name = "S1_excess_h100"
+test = "against_zero"
+metric = "synergy_excess_h100"
+arm = "intact"
+smallest_effect = 5
+
+[[hypotheses]]
+name = "S1_excess_h400"
+test = "against_zero"
+metric = "synergy_excess_h400"
+arm = "intact"
+smallest_effect = 5
+
+[[hypotheses]]
+name = "S1_excess_h1000"
+test = "against_zero"
+metric = "synergy_excess_h1000"
+arm = "intact"
+smallest_effect = 5
+
+[[hypotheses]]
+name = "S2_recycling_h400"
+test = "difference"
+metric = "synergy_excess_h400"
+arm = "intact"
+against = "N1b_no_recycling"
+smallest_effect = 5
+
+[[hypotheses]]
+name = "S3_living_release_h400"
+test = "difference"
+metric = "synergy_excess_h400"
+arm = "intact"
+against = "N1a_no_secretion"
+smallest_effect = 5

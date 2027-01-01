@@ -87,6 +87,20 @@ fn maintenance_dissipates_and_clips() {
 }
 
 #[test]
+fn storage_cap_sends_the_excess_to_the_sink_or_the_site() {
+    let to_sink = header(1, 1, false, 0, 2, 100) + &rule("storage.cap", 1, "resource = \"A\", cap = 30, excess_to = \"sink\"");
+    let s = run(&to_sink, 1);
+    assert_eq!(s.ent_stock, vec![30, 30]);
+    assert_eq!(s.ledger.dissipated, vec![140]);
+    let to_site = header(1, 1, false, 0, 2, 100) + &rule("storage.cap", 1, "resource = \"A\", cap = 30, excess_to = \"site\"");
+    let s = run(&to_site, 1);
+    assert_eq!((s.ent_stock.clone(), s.site_stock.clone(), s.ledger.dissipated.clone()), (vec![30, 30], vec![140], vec![0]));
+    let below = header(1, 1, false, 0, 2, 20) + &rule("storage.cap", 1, "resource = \"A\", cap = 30, excess_to = \"sink\"");
+    assert_eq!(run(&below, 5).ent_stock, vec![20, 20], "stocks at or under the cap are untouched");
+    assert!(err(&(header(1, 1, false, 0, 1, 1) + &rule("storage.cap", 1, "resource = \"A\", cap = 30, excess_to = \"moon\""))).contains("excess_to"));
+}
+
+#[test]
 fn move_probability_extremes() {
     let never = header(3, 3, true, 0, 50, 0) + &rule("move.random", 1, "probability_ppm = 0");
     let (cfg, _) = parse(&never).unwrap();

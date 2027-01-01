@@ -22,6 +22,12 @@ class Permutation(unittest.TestCase):
         self.assertEqual(p, stats.permutation_test(a, b, seed=3, resamples=2000))
         self.assertAlmostEqual(p, 1 / 2001)
 
+    def test_ties_are_found_whatever_the_scale_of_the_values(self):
+        # Fully separated 5 v 5 at a scale of 1e6: the observed split and its mirror are the only two as extreme.
+        a = [1059264.0910627167, 1013042.2796085142, 1091594.481173098, 1047405.3536547127, 1058085.2084350055]
+        b = [60559.95301393269, 90881.84001853247, 46923.233761902164, 55078.46417600733, 19174.410399529952]
+        self.assertAlmostEqual(stats.permutation_test(a, b, seed=1), 2 / 252)
+
     def test_sign_flip_test_against_zero(self):
         # All five negative: 2 of the 32 sign patterns are as far from zero.
         self.assertAlmostEqual(stats.sign_flip_test([-1, -2, -3, -4, -5], seed=1), 2 / 32)

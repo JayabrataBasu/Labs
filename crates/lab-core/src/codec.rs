@@ -69,6 +69,11 @@ pub fn decode(bytes: &[u8]) -> Result<(State, [u8; 32]), LabError> {
     let next_entity_id = r.u64()?;
     let births = r.u64()?;
     let deaths = r.u64()?;
+    // The site stocks alone need width x height x k x 8 bytes: refuse a header the file cannot back before building anything.
+    let needed = u128::from(width) * u128::from(height) * (k as u128) * 8;
+    if needed > r.remaining() as u128 {
+        return Err(LabError::Codec("declared lattice is larger than the file".into()));
+    }
     let topo = Topology::lattice(width, height, wrap).map_err(|e| LabError::Codec(e.to_string()))?;
     let too_big = || LabError::Codec("declared sizes overflow".into());
     let n_site_values = (topo.n_sites() as usize).checked_mul(k).ok_or_else(too_big)?;

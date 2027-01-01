@@ -99,6 +99,10 @@ def load(spec_path):
         extra = [k for k in spec["observe"] if k not in OBSERVE_FIELDS]
         if missing or extra:
             raise ValueError(f"[observe] lacks {missing} and has unknown {extra} (there are no defaults)")
+        horizons = spec["observe"]["counterfactual_ticks"]
+        horizons = horizons if isinstance(horizons, list) else [horizons]
+        if not horizons or any(not isinstance(h, int) or isinstance(h, bool) or h < 1 for h in horizons) or len(set(horizons)) != len(horizons):
+            raise ValueError("counterfactual_ticks must be a positive integer or a list of distinct positive integers")
         if spec["observe"]["window"] * spec["observe"]["count"] > spec["ticks"]:
             raise ValueError("[observe] window x count exceeds ticks")
     return spec, text, base_path
@@ -169,6 +173,12 @@ def frozen_path(spec_path):
     return p.with_suffix(".frozen.json")
 
 
+def analysis_sha256(folder=Path(__file__).resolve().parent):
+    """Hash of the analysis code (every .py file of this package), recorded at freezing and at run time."""
+    parts = [p.name.encode() + b"\0" + p.read_bytes().replace(b"\r\n", b"\n") for p in sorted(Path(folder).glob("*.py"))]
+    return sha256(b"\0".join(parts))
+
+
 def freeze(spec_path):
     spec, text, base_path = load(spec_path)
     low = [s for s in spec["seeds"] if s < EXPLORATORY_SEED_LIMIT]
@@ -177,8 +187,15 @@ def freeze(spec_path):
     base_text = base_path.read_text()
     runs = expand(spec, tomllib.loads(base_text))
     record = {"spec_sha256": sha256(text.encode()), "base_config_sha256": sha256(base_text.encode()),
-              "n_runs": len(runs), "run_config_sha256": run_hashes(runs)}
-    frozen_path(spec_path).write_text(json.dumps(record, indent=1) + "\n")
+              "n_runs": len(runs), "run_config_sha256": run_hashes(runs), "analysis_sha256": analysis_sha256()}
+    fp = frozen_path(spec_path)
+    if fp.exists():
+        old = json.loads(fp.read_text())
+        if old.get("spec_sha256") != record["spec_sha256"] or old.get("run_config_sha256") != record["run_config_sha256"]:
+            raise ValueError(f"{fp.name} already frozen for a different design: a registered design is never overwritten; "
+                             "give the changed design a new name and new seeds")
+        return old  # the same design again: the original record, with its original analysis hash, stands
+    fp.write_text(json.dumps(record, indent=1) + "\n")
     return record
 
 
@@ -195,6 +212,8 @@ def verify_frozen(spec_path):
         problems.append("the spec has changed since it was frozen")
     if sha256(base_text.encode()) != record["base_config_sha256"]:
         problems.append("the base config has changed since the spec was frozen")
+    if record.get("analysis_sha256") and record["analysis_sha256"] != analysis_sha256():
+        problems.append("the analysis code has changed since the spec was frozen")
     if not problems and run_hashes(expand(spec, tomllib.loads(base_text))) != record["run_config_sha256"]:
         problems.append("the expanded run configs differ from those frozen (transforms or code changed)")
     return problems

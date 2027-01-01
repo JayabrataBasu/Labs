@@ -113,3 +113,14 @@ fn site_index_groups() {
     assert_eq!(idx.at(0), &[1]);
     assert!(idx.at(1).is_empty());
 }
+
+#[test]
+fn a_header_claiming_a_huge_lattice_is_refused_before_anything_is_allocated() {
+    // 3 x 3 in the header of a tiny checkpoint is rewritten to 32768 x 32767 sites: the file is far too short to hold them.
+    let mut bytes = encode(&sample(), &[7u8; 32]);
+    let pattern = [3u8, 0, 0, 0, 3, 0, 0, 0];
+    let at = bytes.windows(8).position(|w| w == pattern).expect("width and height in the header");
+    bytes[at..at + 4].copy_from_slice(&32_768u32.to_le_bytes());
+    bytes[at + 4..at + 8].copy_from_slice(&32_767u32.to_le_bytes());
+    assert!(matches!(decode(&bytes), Err(LabError::Codec(_))));
+}

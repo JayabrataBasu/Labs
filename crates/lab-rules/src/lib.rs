@@ -14,6 +14,7 @@ mod maintenance;
 mod metabolism;
 pub mod mutation;
 mod movement;
+mod storage;
 mod uptake;
 
 use lab_core::config::{Config, RuleCfg};
@@ -27,6 +28,7 @@ pub const RULE_IDS: &[&str] = &[
     environment::DECAY_ID,
     uptake::ID,
     maintenance::ID,
+    storage::ID,
     metabolism::ID,
     movement::ID,
     environment::RELOCATE_ID,
@@ -55,6 +57,7 @@ pub const CATALOG: &[(&str, &str, &str)] = &[
     (environment::DECAY_ID, "A fraction of a resource at each site is lost", r#"{"resource":"$R0","divisor":20}"#),
     (uptake::ID, "Entities take a fixed amount from their site (no genes)", r#"{"resource":"$R0","amount":3}"#),
     (maintenance::ID, "Entities pay a fixed cost per tick (no genes)", r#"{"resource":"$R0","amount":1}"#),
+    (storage::ID, "Entities cannot hold more than a cap of one resource; the excess returns to the site or is lost", r#"{"resource":"$R0","cap":200,"excess_to":"site"}"#),
     (
         metabolism::ID,
         "Entities act through their genes and pay for carrying them",
@@ -103,6 +106,7 @@ fn build_one(cfg: &RuleCfg, resources: &[String], world: (u32, u32)) -> Result<B
         diffusion::ID => Box::new(diffusion::Diffusion::new(cfg, resources)?),
         uptake::ID => Box::new(uptake::Uptake::new(cfg, resources)?),
         maintenance::ID => Box::new(maintenance::Maintenance::new(cfg, resources)?),
+        storage::ID => Box::new(storage::StorageCap::new(cfg, resources)?),
         movement::ID => Box::new(movement::Movement::new(cfg)?),
         metabolism::ID => Box::new(metabolism::Metabolism::new(cfg, resources)?),
         lifecycle::DIVISION_ID => Box::new(lifecycle::Division::new(cfg, resources)?),

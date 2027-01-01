@@ -72,6 +72,19 @@ challenging:
 - Analysing a well-mixed world needed over 9 GB per run (43.5 million donor-taker pairs in one window);
   the out-of-memory killer ended a sweep. `max_flux_pairs` now bounds it. Found by running the sweep.
 
+## Second sweep (2027-01-01, independent Opus agent) and what was done
+
+Fixed, each with a test: the random partition control (it left about 90% of guests in the lineage); a 97-byte checkpoint could
+exhaust memory; `freeze` overwrote frozen records; analysis code could change after freezing; exploratory runs accepted
+registered seeds; results folders could be reused and old observation windows were read into new runs; `infer` ignored failed
+runs; registered runs did not require the spec and its record to be committed; the tie tolerance of the permutation test was
+absolute; an extinct population scored 0; undefined hypotheses left the Holm family; exploratory test sections were titled
+"Registered"; the symmetric world had no CI replay pin. Synergy now uses control pairs and several horizons.
+Not fixed: a stalled request blocks the studio (`edit.rs:read_json`); "step" is banked while running (`live.rs`); TOML output of
+non-BMP characters; a guest leaving its host does not decrement the host's guest count in the partition rule (the count is only
+used within the same tick); `null.neutral` disables `containment.partition`; ODD says a removed entity's stocks go to a living
+host first, but `recycle = false` dissipates them; `git_dirty` is recorded, not enforced.
+
 ## Known gaps
 
 - An experiment started in the studio keeps running if the studio is closed.

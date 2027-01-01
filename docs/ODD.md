@@ -101,7 +101,8 @@ Amounts are integers; divisions round down. "ppm" means parts per million, compa
 | `containment.bind` (1) | Free entities expressing a `bind` gene with the same tag may become guest and host (one level; at most `max_guests`; hosts with guests preferred) |
 | `containment.share` (1) | `difference / divisor` of listed resources flows from the richer to the poorer of each host and guest |
 | `containment.release` (1) | A guest leaves with a probability |
-| `containment.partition` (1) | After a host divides, each guest moves with a probability to the daughter (`lineage`) or to a random eligible host on the site (`random`, the null) |
+| `containment.partition` (1) | After a host divides, each guest moves with a probability to the daughter (`lineage`) or to a random eligible host on the site other than its own host and the daughter (`random`, the null; before 2027-01-01 it could choose those two, and about 90% of guests stayed in the lineage) |
+| `storage.cap` (1) | An entity cannot hold more than `cap` of a resource; the excess returns to its site or is lost. Unused in the RQ1 worlds, where entities hoard without limit (about 1,660 of B and C against 120 needed per division); used in the capped worlds of RQ1d |
 
 **Mutation** (applied to each offspring genome, per gene, independent rates in ppm): `delete`;
 `point` (level or threshold changes by a uniform step of at most `point_magnitude`); `retarget`

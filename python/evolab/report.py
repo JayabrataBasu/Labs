@@ -204,6 +204,8 @@ def tests_section(root):
     results = registered.evaluate(root)
     if not results:
         return ""
+    is_registered = json.loads((Path(root) / "experiment.json").read_text()).get("registered")
+    title = "Registered tests" if is_registered else "Tests of the declared hypotheses (exploratory run: not registered evidence)"
     def cell(key, v):
         if v is None:
             return ""
@@ -213,7 +215,7 @@ def tests_section(root):
                ("smallest_effect", "smallest effect"), ("p", "p"), ("p_adjusted", "p (Holm)"), ("verdict", "verdict")]
     head = "".join(f"<th>{label}</th>" for _, label in columns)
     body = "".join("<tr>" + "".join(f"<td>{cell(key, r[key])}</td>" for key, _ in columns) + "</tr>" for r in results)
-    return (f'<section><h2>Registered tests</h2><div style="overflow-x:auto"><table><tr>{head}</tr>{body}</table></div>'
+    return (f'<section><h2>{title}</h2><div style="overflow-x:auto"><table><tr>{head}</tr>{body}</table></div>'
             '<p class="note">Declared in the specification. Two-sided randomization tests over runs; percentile bootstrap '
             'intervals; Holm adjustment across this table.</p></section>')
 

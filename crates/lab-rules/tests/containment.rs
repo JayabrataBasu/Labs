@@ -172,20 +172,28 @@ fn offspring_inherit_guests_by_lineage_or_at_random() {
         assert!(kept.entities.iter().filter(|e| e.born == 0 && e.id == 2).all(|child| kept.entities.iter().all(|g| g.parent != Some(child.id))));
     }
     assert!(moved > 5, "the rich founder is the host in about half of the seeds ({moved})");
-    // Random re-assignment ends with the daughter sometimes and with the mother otherwise.
-    let (mut with_daughter, mut elsewhere) = (0, 0);
-    for seed in 0..60u64 {
-        let text = world((1, 1), [0, 0], &founders, &[bind_rule(1_000_000, 8), divide.clone(), partition("random", 1_000_000)]).replace("seed = 3", &format!("seed = {seed}"));
+    // Random re-assignment is independent of lineage: the guest never goes to the daughter, and when an unrelated
+    // eligible host is present it goes to that host rather than staying in the mother's line.
+    let crowd = [(1, [60, 0], bind("A")), (1, [0, 0], bind("A")), (1, [0, 0], bind("A")), (1, [0, 0], bind("A"))];
+    let (mut with_daughter, mut unrelated, mut events) = (0, 0, 0);
+    for seed in 0..120u64 {
+        let text = world((1, 1), [0, 0], &crowd, &[bind_rule(1_000_000, 1), divide.clone(), partition("random", 1_000_000)]).replace("seed = 3", &format!("seed = {seed}"));
         let s = run(&text, 1, 1);
-        if s.births == 1 && s.entities[2].parent.is_none() {
-            if s.entities.iter().any(|g| g.parent == Some(s.entities[2].id)) {
+        if s.births == 1 && s.entities.last().unwrap().parent.is_none() {
+            events += 1;
+            let daughter = s.entities.last().unwrap();
+            let mother = daughter.mother.unwrap();
+            if s.entities.iter().any(|g| g.parent == Some(daughter.id)) {
                 with_daughter += 1;
-            } else {
-                elsewhere += 1;
+            }
+            if s.entities.iter().any(|g| g.parent.is_some_and(|h| h != daughter.id && h != mother && s.entities.iter().any(|e| e.id == h && e.parent.is_none()))) {
+                unrelated += 1;
             }
         }
     }
-    assert!(with_daughter > 0 && elsewhere > 0, "{with_daughter} {elsewhere}");
+    assert!(events > 20, "{events}");
+    assert_eq!(with_daughter, 0, "random mode never hands the guest to the daughter");
+    assert!(unrelated > 0, "and sometimes to an unrelated host ({unrelated} of {events})");
     let err = parse(&world((1, 1), [0, 0], &founders, &[partition("sideways", 1)])).and_then(|(c, _)| lab_rules::build(&c).map(|_| ())).unwrap_err();
     assert!(err.to_string().contains("mode"), "{err}");
 }

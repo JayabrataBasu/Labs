@@ -60,11 +60,15 @@ def evaluate(root):
     check(spec)
     inference = spec["inference"]
     rows = analysis.load_summary(root)
+    expected = json.loads((root / "experiment.json").read_text()).get("n_runs")
+    if expected is not None and len(rows) != expected:
+        raise ValueError(f"incomplete results: {len(rows)} of {expected} runs have a row (failed runs leave none); rerun before testing")
     points = list(dict.fromkeys(r["point"] for r in rows))
     results = [_one(h, point, rows, inference) for h in spec["hypotheses"] for point in points]
-    adjusted = stats.holm({i: r["p"] for i, r in enumerate(results) if r["p"] is not None})
+    # An undefined hypothesis stays in the family (p taken as 1), so it cannot make the others' adjustment lenient.
+    adjusted = stats.holm({i: (1.0 if r["p"] is None else r["p"]) for i, r in enumerate(results)})
     for i, r in enumerate(results):
-        r["p_adjusted"] = adjusted.get(i)
+        r["p_adjusted"] = None if r["p"] is None else adjusted[i]
         r["verdict"] = _verdict(r, inference["alpha"])
     return results
 

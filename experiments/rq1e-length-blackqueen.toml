@@ -1,0 +1,49 @@
+# REGISTERED design for RQ1e, world blackqueen (DR-026): H3 at four times the registered run length. In RQ1 the
+# neutral arm was still drifting at 10,000 ticks, and a review probe (two seeds) found the intact-minus-neutral gap in
+# capability loss shrinking with run length. N3 rates are those of RQ1 (calibrated at ticks 5000 to 10000).
+name = "rq1e-length-blackqueen"
+base_config = "../configs/blackqueen.toml"
+ticks = 40000
+series_every = 2000
+threads = 1
+seeds = [8001, 8002, 8003, 8004, 8005, 8006, 8007, 8008, 8009, 8010, 8011, 8012]
+primary_outcome = "lacking_leaked"
+aim = "Does selection change capability loss relative to neutral demography once the neutral arm has had time to drift?"
+estimand = "Per arm, the mean over 12 seeds of the share lacking a pathway to a leaked product, averaged over ticks 39840 to 40000."
+analysis_plan = "One hypothesis (H3), two-sided randomization test over seeds, alpha 0.025 (0.05 over the two worlds), 95% percentile bootstrap interval. Supported = p below alpha and |estimate| at least 0.05; smaller than the threshold = interval inside it; otherwise inconclusive. Compared with RQ1's H3 (10,000 ticks) descriptively."
+
+[inference]
+seed = 20270102
+resamples = 100000
+bootstrap_resamples = 10000
+alpha = 0.025
+
+[observe]
+window = 20
+count = 8
+flux_radius = 1
+contact_radius = 0
+min_share = 0.05
+min_fraction = 0.05
+permutations = 20
+shuffle_seed = 1
+counterfactual_pairs = 0
+counterfactual_ticks = 100
+max_flux_pairs = 0
+keep_raw = false
+
+[[arms]]
+name = "intact"
+transforms = []
+
+[[arms]]
+name = "N3_neutral"
+transforms = [{ name = "null.neutral", birth_ppm = 250000, death_ppm = 1206 }]
+
+[[hypotheses]]
+name = "H3_capability_loss_at_40000"
+test = "difference"
+metric = "lacking_leaked"
+arm = "intact"
+against = "N3_neutral"
+smallest_effect = 0.05

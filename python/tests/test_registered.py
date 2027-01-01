@@ -66,6 +66,20 @@ class Hypotheses(unittest.TestCase):
         self.assertAlmostEqual(h2["p"], 2 / 32)
         self.assertEqual(h2["verdict"], "inconclusive")
 
+    def test_an_incomplete_result_set_is_refused(self):
+        d = self.separated()
+        meta = json.loads((d / "experiment.json").read_text())
+        meta["n_runs"] = 12  # two runs failed and left no row
+        (d / "experiment.json").write_text(json.dumps(meta))
+        with self.assertRaisesRegex(ValueError, "10 of 12"):
+            registered.evaluate(d)
+
+    def test_an_undefined_hypothesis_still_counts_in_the_holm_family(self):
+        rows = [("intact", "base", s, 9 + s, "") for s in range(1, 6)] + [("null", "base", s, s, "") for s in range(1, 6)]
+        h1, h2 = registered.evaluate(self.results(rows))
+        self.assertEqual(h2["verdict"], "not evaluable")
+        self.assertAlmostEqual(h1["p_adjusted"], 2 * 2 / 252, msg="two hypotheses in the family, one of them undefined")
+
     def test_a_precise_small_difference_is_reported_as_below_the_threshold(self):
         rows = [(a, "base", s, 10 + s % 2, 0.1 if s % 2 else -0.1) for a in ("intact", "null") for s in range(1, 9)]
         h1, h2 = registered.evaluate(self.results(rows))

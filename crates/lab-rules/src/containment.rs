@@ -266,9 +266,12 @@ impl Rule for Partition {
                 if below(draw[0], PPM) >= self.probability_ppm {
                     continue;
                 }
+                // Random mode is the null for inheritance: the target is drawn without regard to lineage, so neither
+                // the daughter nor the guest's own host (the mother) can be chosen. With no other eligible host the
+                // guest stays where it is.
                 let target = if self.random {
                     let eligible: Vec<usize> = (0..residents.len())
-                        .filter(|&i| i != g && meta(i).parent.is_none() && guests[i] < self.max_guests)
+                        .filter(|&i| i != g && i != daughter && meta(i).id != host && meta(i).parent.is_none() && guests[i] < self.max_guests)
                         .filter(|&i| guests[i] > 0 || gained[i] || tags(state, residents[i] as usize, site) != 0)
                         .collect();
                     (!eligible.is_empty()).then(|| eligible[below(draw[1], eligible.len() as u32) as usize])

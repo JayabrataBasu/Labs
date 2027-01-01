@@ -92,12 +92,16 @@ class Capability(unittest.TestCase):
         used = world._replace(needs=frozenset({E, B}))
         self.assertEqual(capability.summary([genome(FULL)] * 4, used, 0.05)["dependent_fraction_leaked"], 0.0)
 
+    def test_an_empty_population_has_no_values_rather_than_zeros(self):
+        s = capability.summary([], CHEM, 0.05)
+        for key in ("dependent_fraction", "dependent_fraction_leaked", "lacking_leaked", "complementary", "builds_3", "dependent_on_3"):
+            self.assertIsNone(s[key], key)
+
     def test_summary_and_complementary_coexistence(self):
         pop = [genome(FULL)] * 6 + [genome(NEEDS_B)] * 2 + [genome(NEEDS_C)] * 2
         s = capability.summary(pop, CHEM, min_fraction=0.1)
         self.assertEqual((s["dependent_fraction"], s["dependent_on_3"], s["dependent_on_4"], s["complementary"]), (0.4, 0.2, 0.2, 1))
         self.assertEqual(capability.summary([genome(FULL)] * 9 + [genome(NEEDS_B)], CHEM, 0.05)["complementary"], 0)
-        self.assertEqual(capability.summary([], CHEM, 0.05)["complementary"], 0)
 
 
 class Assortment(unittest.TestCase):
@@ -252,6 +256,38 @@ class Forks(unittest.TestCase):
         self.assertEqual(len(pairs), 1, "only one disjoint reciprocal pair can be formed at site 0")
         self.assertIn(pairs[0], [(0, 1), (1, 2)])
         self.assertEqual(len(counterfactual.request(pairs)["sets"]), 3)
+
+    def test_control_pairs_cannot_supply_each_other_and_avoid_the_reciprocal_pairs(self):
+        g = [tuple(genome(x)) for x in (NEEDS_B, NEEDS_C, NEEDS_B, NEEDS_B, FULL)]
+        ents = [data.Entity(i, 0, None, 0, (), g[i]) for i in range(5)]
+        reciprocal = counterfactual.choose_pairs(ents, CHEM, 1, seed=1)
+        self.assertEqual(len(reciprocal), 1)
+        used = {i for pair in reciprocal for i in pair}
+        controls = counterfactual.choose_control_pairs(ents, CHEM, 5, seed=1, exclude=used)
+        for i, j in controls:
+            self.assertNotIn(i, used)
+            self.assertNotIn(j, used)
+            gi, gj = ents[i].genome, ents[j].genome
+            self.assertFalse(capability.dependencies(gi, CHEM) & capability.makes(gj, CHEM))
+            self.assertFalse(capability.dependencies(gj, CHEM) & capability.makes(gi, CHEM))
+            self.assertTrue(capability.dependencies(gi, CHEM) and capability.dependencies(gj, CHEM), "both depend on something")
+        self.assertTrue(controls, "the NEEDS_B entities left over form control pairs")
+        sets = counterfactual.request(reciprocal, controls)["sets"]
+        self.assertEqual(len(sets), 3 * (len(reciprocal) + len(controls)))
+        self.assertTrue(any(s["name"].startswith("c") for s in sets))
+
+    def test_controls_and_horizons_in_the_score(self):
+        def member(alive, descendants):
+            return {"alive": alive, "descendants": descendants}
+        def trio(name, together, first, second):
+            return [{"name": f"{name}:pair", "members": [member(True, together[0]), member(True, together[1])]},
+                    {"name": f"{name}:first", "members": [member(True, first)]}, {"name": f"{name}:second", "members": [member(True, second)]}]
+        result = {"results": trio("0", (5, 5), 2, 2) + trio("c0", (1, 1), 2, 2)}
+        s = counterfactual.score(result)
+        self.assertEqual((s["pairs_tested"], s["control_pairs_tested"]), (1, 1))
+        self.assertEqual((s["synergy"], s["control_synergy"], s["synergy_excess"]), (12 - 6, 4 - 6, 6 - (-2)))
+        self.assertIsNone(counterfactual.score({"results": trio("0", (5, 5), 2, 2)})["synergy_excess"], "no controls, no excess")
+        self.assertEqual(counterfactual.horizon_keys([100, 400], {100: {"synergy": 1, "pairs_tested": 1}, 400: {"synergy": 2, "pairs_tested": 1}})["synergy_h400"], 2)
 
     def test_synergy_and_dependence_arithmetic(self):
         def member(alive, descendants):

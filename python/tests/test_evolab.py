@@ -226,6 +226,67 @@ transforms = [{{ name = "null.no_secretion" }}]
         self.assertIn("the base config has changed since the spec was frozen", spec.verify_frozen(path))
 
 
+class RegistrationGuards(unittest.TestCase):
+    def make(self, seeds="[1001, 1002]", name="t"):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        shutil.copy(ROOT / "configs" / "crossfeed.toml", d / "base.toml")
+        (d / "spec.toml").write_text(f'''name = "{name}"
+base_config = "base.toml"
+ticks = 10
+series_every = 5
+threads = 1
+seeds = {seeds}
+primary_outcome = "entities"
+aim = "test"
+estimand = "test"
+analysis_plan = "test"
+[[arms]]
+name = "intact"
+transforms = []
+''')
+        return d
+
+    def test_a_frozen_record_is_never_overwritten_by_a_different_spec(self):
+        d = self.make()
+        first = spec.freeze(d / "spec.toml")
+        self.assertEqual(spec.freeze(d / "spec.toml"), first, "freezing the same spec again changes nothing")
+        (d / "spec.toml").write_text((d / "spec.toml").read_text().replace("ticks = 10", "ticks = 11"))
+        with self.assertRaisesRegex(ValueError, "already frozen"):
+            spec.freeze(d / "spec.toml")
+        self.assertEqual(json.loads(spec.frozen_path(d / "spec.toml").read_text())["spec_sha256"], first["spec_sha256"])
+
+    def test_changed_analysis_code_is_detected_after_freezing(self):
+        d = self.make()
+        spec.freeze(d / "spec.toml")
+        self.assertEqual(spec.verify_frozen(d / "spec.toml"), [])
+        record = json.loads(spec.frozen_path(d / "spec.toml").read_text())
+        record["analysis_sha256"] = "0" * 64
+        spec.frozen_path(d / "spec.toml").write_text(json.dumps(record))
+        self.assertIn("the analysis code has changed since the spec was frozen", spec.verify_frozen(d / "spec.toml"))
+
+    def test_exploratory_runs_may_not_use_registered_seeds(self):
+        d = self.make()
+        with self.assertRaisesRegex(SystemExit, "reserved for registered"):
+            runner.run_experiment(d / "spec.toml", d / "out", 1, exploratory=True)
+        self.assertFalse((d / "out").exists())
+
+    def test_results_folders_are_never_reused(self):
+        d = self.make(seeds="[1, 2]")
+        (d / "out" / "t").mkdir(parents=True)
+        (d / "out" / "t" / "experiment.json").write_text("{}")
+        with self.assertRaisesRegex(SystemExit, "already holds results"):
+            runner.run_experiment(d / "spec.toml", d / "out", 1, exploratory=True)
+
+    def test_leftover_raw_observations_are_cleared_before_a_run(self):
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, out, True)
+        (out / "obs").mkdir()
+        (out / "obs" / "window-old.csv").write_text("x")
+        runner.clear_run_folder(out)
+        self.assertFalse((out / "obs").exists())
+
+
 class Analysis(unittest.TestCase):
     rows = [{"arm": a, "point": "base", "seed": str(s), "entities": str(v)}
             for a, vals in {"intact": [10, 20, 30, 40, 50], "N1_x": [5, 5, 5, 5, 5]}.items() for s, v in enumerate(vals)]

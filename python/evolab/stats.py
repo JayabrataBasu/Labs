@@ -8,7 +8,7 @@ import random
 import statistics
 
 EXACT_LIMIT = 200_000
-_SLACK = 1e-12  # so that ties are counted despite rounding
+_SLACK = 1e-9  # relative to the size of the values: ties are counted despite rounding
 
 
 def _require(*samples):
@@ -25,7 +25,7 @@ def permutation_test(a, b, seed, resamples=100_000):
     def gap(part):
         return abs(part / n - (total - part) / (len(pooled) - n))
 
-    observed = gap(sum(a)) - _SLACK
+    observed = gap(sum(a)) - _SLACK * max(1.0, max(abs(x) for x in pooled))
     if math.comb(len(pooled), n) <= EXACT_LIMIT:
         splits = [gap(sum(c)) >= observed for c in itertools.combinations(pooled, n)]
         return sum(splits) / len(splits)
@@ -37,7 +37,7 @@ def permutation_test(a, b, seed, resamples=100_000):
 def sign_flip_test(values, seed, resamples=100_000):
     """Two-sided test that values are symmetric about zero (one value per run)."""
     _require(values)
-    observed = abs(sum(values)) - _SLACK
+    observed = abs(sum(values)) - _SLACK * max(1.0, sum(abs(v) for v in values))
     if 2 ** len(values) <= EXACT_LIMIT:
         hits = [abs(sum(v * s for v, s in zip(values, signs))) >= observed for signs in itertools.product((1, -1), repeat=len(values))]
         return sum(hits) / len(hits)
