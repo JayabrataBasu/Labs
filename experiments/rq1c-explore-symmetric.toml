@@ -1,0 +1,42 @@
+# EXPLORATORY (RQ1c, DR-025): who-fed-whom and pair synergy, measured after RQ1 was registered.
+# One exploratory round, seeds below 1000, no inference. Used only to choose the registered design.
+name = "rq1c-explore-symmetric"
+base_config = "../configs/blackqueen-symmetric.toml"
+ticks = 10000
+series_every = 500
+threads = 1
+seeds = [1, 2, 3, 4, 5]
+primary_outcome = "synergy"
+aim = "Describe cross-supply and forked-pair synergy in the intact world and three nulls, to choose a registered design."
+estimand = "Per arm, the distribution over seeds of each measure averaged over the last 8 windows; synergy from 20 forked pairs at the final checkpoint."
+analysis_plan = "Exploratory: no inference."
+
+[observe]
+window = 20
+count = 8
+flux_radius = 1
+contact_radius = 0
+min_share = 0.05
+min_fraction = 0.05
+permutations = 20
+shuffle_seed = 1
+counterfactual_pairs = 20
+counterfactual_ticks = 100
+max_flux_pairs = 4000000
+keep_raw = false
+
+[[arms]]
+name = "intact"
+transforms = []
+
+[[arms]]
+name = "N1a_no_secretion"
+transforms = [{ name = "null.no_secretion" }]
+
+[[arms]]
+name = "N1b_no_recycling"
+transforms = [{ name = "null.no_recycling" }]
+
+[[arms]]
+name = "N3_neutral"
+transforms = [{ name = "null.neutral", birth_ppm = 500000, death_ppm = 124 }]

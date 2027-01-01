@@ -84,3 +84,16 @@ What this changed in the design:
 - In the well-mixed world the who-fed-whom graph was too large to build and its measures are blank.
 
 Nothing here is a result. The registered design is in `experiments/rq1-*.toml`.
+
+## RQ1c round (DR-025, 2027-01-01): synergy, who-fed-whom, groups
+
+One round for a new question, seeds 1 to 5, both worlds, arms intact, N1a, N1b, N3, 10,000 ticks, 20 forked pairs of 100 ticks.
+Data: `data/rq1c-explore-*.csv`. Means over seeds.
+
+- Black Queen world: 0.4 of 20 requested pairs existed in intact and 1.8 under N1b. Synergy is not measurable there.
+- Symmetric world: synergy intact -5.4, N1a -2.4, N1b +6.7; N3 had no pairs.
+- `cross_supply_share` was 0.56 to 0.88 in every arm, neutral included: it does not discriminate.
+- Detected groups (mutual_fraction against its shuffled value): 0.27 vs 0.20 and 0.07 vs 0.07 (intact): still near the null.
+
+Consequence: synergy registered for the symmetric world only (`rq1c-synergy.toml`); groups measured through containment
+(`rq1b-containment.toml`); who-fed-whom descriptive. A later review found the first synergy design flawed (see RQ1-REPORT).

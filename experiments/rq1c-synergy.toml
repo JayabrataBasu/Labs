@@ -1,0 +1,69 @@
+# REGISTERED design for RQ1c (DR-025), world blackqueen-symmetric: pair synergy by forking, and cross-supply. Frozen before
+# any run with these seeds. Chosen after one exploratory round (rq1c-explore-*, seeds 1 to 5): the Black Queen
+# world has almost no reciprocal same-site pairs (0.4 of 20), so synergy is not measurable there and is not registered;
+# the N3 arm has no pairs in this world. Who-fed-whom and detected groups are descriptive (they do not discriminate, see RQ1-REPORT).
+name = "rq1c-synergy"
+base_config = "../configs/blackqueen-symmetric.toml"
+ticks = 10000
+series_every = 500
+threads = 1
+seeds = [4001, 4002, 4003, 4004, 4005, 4006, 4007, 4008, 4009, 4010, 4011, 4012, 4013, 4014, 4015, 4016, 4017, 4018, 4019, 4020, 4021, 4022, 4023, 4024, 4025, 4026, 4027, 4028, 4029, 4030]
+primary_outcome = "synergy"
+aim = "Does a reciprocal same-site pair of complementary entities produce more descendants together than apart, and does that depend on recycling of the dead or release by the living?"
+estimand = "Per arm, the mean over 30 seeds of the mean synergy of 20 forked pairs: lineage size of the pair together minus the two alone, 100 ticks after the final checkpoint, all other entities removed."
+analysis_plan = "Three hypotheses, two-sided randomization tests over seeds, Holm-adjusted at alpha 0.05, 95% percentile bootstrap intervals. Supported = adjusted p below alpha and |estimate| at least the smallest effect (2 lineage members, about the size of one fork lineage); smaller than the threshold = interval inside it; otherwise inconclusive. Confounds stated in advance: in every fork the rest of the community is removed, and the two members compete for one site, which pushes synergy down; a negative synergy therefore does not show that partners do not help each other. cross_supply_share is an estimate from local-pool attribution and is descriptive only."
+
+[inference]
+seed = 20270101
+resamples = 100000
+bootstrap_resamples = 10000
+alpha = 0.05
+
+[observe]
+window = 20
+count = 8
+flux_radius = 1
+contact_radius = 0
+min_share = 0.05
+min_fraction = 0.05
+permutations = 20
+shuffle_seed = 1
+counterfactual_pairs = 20
+counterfactual_ticks = 100
+max_flux_pairs = 4000000
+keep_raw = false
+
+[[arms]]
+name = "intact"
+transforms = []
+
+[[arms]]
+name = "N1a_no_secretion"
+transforms = [{ name = "null.no_secretion" }]
+
+[[arms]]
+name = "N1b_no_recycling"
+transforms = [{ name = "null.no_recycling" }]
+
+[[hypotheses]]
+name = "S1_synergy"
+test = "against_zero"
+metric = "synergy"
+arm = "intact"
+smallest_effect = 2
+
+[[hypotheses]]
+name = "S2_recycling"
+test = "difference"
+metric = "synergy"
+arm = "intact"
+against = "N1b_no_recycling"
+smallest_effect = 2
+
+[[hypotheses]]
+name = "S3_living_release"
+test = "difference"
+metric = "synergy"
+arm = "intact"
+against = "N1a_no_secretion"
+smallest_effect = 2
