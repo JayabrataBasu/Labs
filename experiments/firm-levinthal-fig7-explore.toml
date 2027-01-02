@@ -1,0 +1,27 @@
+# EXPLORATORY (DR-031): Levinthal (1997) Figure 7, the direction: after a five-dimension change, the ratio (share of survivors with one or more accepted long jumps) / (same for non-survivors) is near 1 at K=1 and rises towards 1.9 at K=5.
+# Not registered; no inference. 100 runs (seeds 1-100; each seed is its own landscape and population) per cell, as the paper uses. Declared choices: docs/engines/firm-landscape-change.md.
+name = "firm-levinthal-fig7-explore"
+engine = "firm"
+base_config = "../configs/firm-levinthal-change5.toml"
+ticks = 50
+series_every = 1
+threads = 1
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100]
+primary_outcome = "cohort_alive"
+aim = "Is long-jump use associated with survival of incumbents after a five-decision change, more at high K than at low K?"
+estimand = "Per period 25-49, pooled over 100 runs: (sum of cohort_alive_jumped / sum of cohort_alive) / (sum of cohort_dead_jumped / sum of cohort_dead); also the mean of the per-run ratios where defined."
+analysis_plan = "Exploratory: no inference. scripts/levinthal_change_report.py reads each run's series.csv and prints the mean over the 100 runs per period next to the paper's readings."
+
+[[arms]]
+name = "run"
+transforms = []
+
+[[sweeps]]
+name = "k"
+path = "world.k"
+values = [1, 5]
+
+[[sweeps]]
+name = "survival"
+path = "rules.7.params.survival"
+values = ['linear', 'squared']

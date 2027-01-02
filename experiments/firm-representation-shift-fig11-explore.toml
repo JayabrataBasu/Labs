@@ -1,0 +1,28 @@
+# EXPLORATORY (DR-031): Gavetti & Levinthal (2000) Fig 11 setting. Fixed, random-shift and semi-intelligent-shift groups (30 each, cloned starts) on one landscape
+# that is perturbed every five periods (8 of 10 contributions redrawn, random each time). "Relative fitness" is undefined in the paper; the analysis takes
+# shifting-group fitness divided by fixed-group fitness (an inference). Not registered; no inference.
+name = "firm-representation-shift-fig11-explore"
+engine = "firm"
+base_config = "../configs/firm-shift-dynamic.toml"
+ticks = 48
+series_every = 1
+threads = 1
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100]
+primary_outcome = "fixed_fitness_total"
+aim = "Relative fitness of the random and the semi-intelligent shifting groups to the fixed group over 48 periods of a dynamic landscape, joint and pure cognitive."
+estimand = "Mean over seeds of group fitness / fixed-group fitness, per tick."
+analysis_plan = "Exploratory: no inference."
+
+[[arms]]
+name = "run"
+transforms = []
+
+[[sweeps]]
+name = "experiential"
+paths = ["rules.5.params.experiential"]
+values = [1, 0]
+
+[[sweeps]]
+name = "shift"
+paths = ["rules.5.params.shift_ppm"]
+values = [30000, 100000, 300000]

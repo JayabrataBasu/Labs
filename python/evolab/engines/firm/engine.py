@@ -66,6 +66,7 @@ class Engine:
         self.forms = [initial_form(self.seed, i, w["n"]) for i in range(w["firms"])]
         self.before = list(self.forms)                 # forms at the start of the rule now running (for rules that look at other firms)
         self.wants_imitation = [False] * w["firms"]
+        self.landscape_epoch = 0                        # +1 at every landscape change; rules that cache landscape values compare it
         self.alive = [True] * w["firms"]               # False only between a death and a birth inside one tick (selection rules); rules skip dead firms
         self.rules = [REGISTRY[r["id"]](r["stream"], r["params"]) for r in cfg["rules"]]
         for rule in self.rules:
@@ -150,9 +151,12 @@ def run(cfg, ticks, series_every, out):
         w.writeheader()
         w.writerows(rows)
     config_text = json.dumps(cfg, sort_keys=True)
+    interventions = [r.manifest_record() for r in engine.rules if hasattr(r, "manifest_record")]
     manifest = {"engine": ENGINE_ID, "engine_version": ENGINE_VERSION, "final_sha256": engine.state_hash(), "git_dirty": _git_dirty(),
                 "entity_ticks_per_second": int(len(engine.forms) * ticks / seconds), "ticks": ticks, "series_every": series_every,
                 "config_sha256": hashlib.sha256(config_text.encode()).hexdigest(),
                 "rules": [{"id": r["id"], "version": r["version"], "stream": r["stream"]} for r in cfg["rules"]]}
+    if interventions:                                # CLAUDE.md: the intervention schedule is recorded (schedule and the events that actually happened)
+        manifest["interventions"] = interventions
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
     return manifest

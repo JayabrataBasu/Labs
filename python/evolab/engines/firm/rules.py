@@ -159,7 +159,7 @@ class CognitiveExperiential:
         if self.clones and (firms % 2 or self.joint_firms != firms // 2):
             raise ValueError("clones needs an even number of firms and joint_firms = firms / 2")
         self.everything = (1 << n) - 1
-        self.values = [engine.fitness(0, b) for b in range(1 << n)]      # the one landscape, evaluated once
+        self._engine, self._values_epoch = engine, -1                      # `values` is read lazily and refreshed after landscape changes
         self.rep, self.tried = [], [0] * firms
         for f in range(firms):
             source = f - firms // 2 if self.clones and f >= firms // 2 else f
@@ -172,6 +172,19 @@ class CognitiveExperiential:
                 engine.forms[f] = engine.forms[source]
         self.done_cognition = [False] * firms
         self.joint = [f < self.joint_firms for f in range(firms)]     # a firm's search mode; selection rules may copy it from a survivor
+
+    @property
+    def values(self):
+        """Fitness of every form on the (single) landscape, re-read whenever a landscape change has happened since the last read."""
+        if self._values_epoch != self._engine.landscape_epoch:
+            self._engine_values = [self._engine.fitness(0, b) for b in range(1 << self._engine.n)]
+            self._values_epoch = self._engine.landscape_epoch
+        return self._engine_values
+
+    @values.setter
+    def values(self, table):
+        """Pins a table (used by tests to inject a crafted landscape); it is replaced again at the next landscape change."""
+        self._engine_values, self._values_epoch = list(table), self._engine.landscape_epoch
 
     def state_bytes(self, engine):
         return (b"".join(r.to_bytes(4, "little") + t.to_bytes(4, "little") for r, t in zip(self.rep, self.tried)) + bytes(int(x) for x in self.done_cognition)

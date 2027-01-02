@@ -1,0 +1,34 @@
+# EXPLORATORY (DR-031): sensitivity of the semi-intelligent arm to the two numbers the paper gives only loosely (footnote 9: leading
+# organizations = top 10 instead of top 30, threshold of 50 or 85 percent "have negligible impact", numbers not shown), in the pure cognitive
+# condition (Fig 9) and the joint condition (Fig 10). shift_ppm is fixed at 100000 (a placeholder; see the fig9 and fig10 specs for its sweep).
+# threshold_ppm 500000 = "50 percent below the maximum"; 150000 = "within 85 percent of the maximum". Not registered; no inference.
+name = "firm-representation-shift-sensitivity-explore"
+engine = "firm"
+base_config = "../configs/firm-representation-shift.toml"
+ticks = 50
+series_every = 1
+threads = 1
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100]
+primary_outcome = "semi_intelligent_fitness_total"
+aim = "Does the Fig 9 / Fig 10 picture depend on the threshold (25 percent) or on the number of leading firms (top third)?"
+estimand = "Mean over runs of group fitness total / (30 * 10 * 65536), per group and tick."
+analysis_plan = "Exploratory: no inference."
+
+[[arms]]
+name = "run"
+transforms = []
+
+[[sweeps]]
+name = "threshold"
+paths = ["rules.5.params.threshold_ppm"]
+values = [250000, 500000, 150000, 100000]
+
+[[sweeps]]
+name = "leading"
+paths = ["rules.5.params.leading_ppm"]
+values = [333333, 111111]
+
+[[sweeps]]
+name = "experiential"
+paths = ["rules.5.params.experiential"]
+values = [0, 1]

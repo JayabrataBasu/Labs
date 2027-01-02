@@ -1,0 +1,25 @@
+# Gavetti & Levinthal 2000 (A1.8, Fig 11 setting): every five periods a new random draw for the contributions of eight of the ten policy
+# choices, on the firm-cognitive world (N = 10, K = 3, N1 = 3, 45 joint + 45 experiential clones). The change is listed first so that it acts at the start of
+# its tick. Only the landscape rule is built here: the shifting-representation arms and the paper's "relative fitness" are NOT built (docs/engines/firm-landscape-change.md).
+engine = "firm"
+seed = 1
+
+[world]
+firms = 90
+n = 10
+k = 3
+neighbours = "successive"
+shared = 10
+enumerate_optima = false
+
+[[rules]]
+id = "world.landscape_change"
+version = 1
+stream = 3
+params = { at_tick = 5, repeat_every = 5, count = 8, explicit = [], choice = "each_time" }
+
+[[rules]]
+id = "search.cognitive_experiential"
+version = 1
+stream = 4
+params = { n1 = 3, joint_firms = 45, clones = 1, constrained = 1, choice = "argmax", extra_first_trials = 0 }

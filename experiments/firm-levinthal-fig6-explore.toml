@@ -1,0 +1,27 @@
+# EXPLORATORY (DR-031): Levinthal (1997) Figure 6, the direction: after a one-decision landscape change in period 25, the share of period-24 incumbents still alive falls with K (K=0 stays at 100%, K=1 about 78%, K=5 about 52% at period 50, read off the figure).
+# Not registered; no inference. 100 runs (seeds 1-100; each seed is its own landscape and population) per cell, as the paper uses. Declared choices: docs/engines/firm-landscape-change.md.
+name = "firm-levinthal-fig6-explore"
+engine = "firm"
+base_config = "../configs/firm-levinthal-change.toml"
+ticks = 50
+series_every = 1
+threads = 1
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100]
+primary_outcome = "cohort_alive"
+aim = "Does the share of incumbents that survive the respecification of decision 0's contribution fall with K?"
+estimand = "Mean over 100 runs, per period 24-50, of cohort_alive / 100, per K and survival formula."
+analysis_plan = "Exploratory: no inference. scripts/levinthal_change_report.py reads each run's series.csv and prints the mean over the 100 runs per period next to the paper's readings."
+
+[[arms]]
+name = "run"
+transforms = []
+
+[[sweeps]]
+name = "k"
+path = "world.k"
+values = [0, 1, 5]
+
+[[sweeps]]
+name = "survival"
+path = "rules.7.params.survival"
+values = ['linear', 'squared']

@@ -1,0 +1,28 @@
+# Firm world for Gavetti & Levinthal 2000 Fig 11: shifting representations on a DYNAMIC landscape (8 of 10 contributions redrawn every 5 periods).
+# Based on the Figs 9 and 10 world: N = 10, K = 3, N1 = 3; 90 firms in three groups of 30
+# (fixed / random shift / semi-intelligent shift) on ONE landscape per run, groups 2 and 3 cloned from group 1 (form and representation).
+# experiential = 0 is the pure cognitive condition (Fig 9); experiential = 1 the joint condition (Fig 10).
+# Open choices (shift_ppm, timing, leaders by value, integer fitness) are declared in python/evolab/engines/firm/mechanisms/representation_shift.py
+# and docs/engines/firm-representation-shift.md. shift_ppm = 100000 is a placeholder, NOT from the paper: it is swept in the experiments.
+engine = "firm"
+seed = 1
+
+[world]
+firms = 90
+n = 10
+k = 3
+neighbours = "successive"
+shared = 10
+enumerate_optima = false
+
+[[rules]]
+id = "world.landscape_change"
+version = 1
+stream = 3
+params = { at_tick = 5, repeat_every = 5, count = 8, explicit = [], choice = "each_time" }
+
+[[rules]]
+id = "cognition.representation_shift"
+version = 1
+stream = 5
+params = { n1 = 3, mode = "mixed", shift_ppm = 100000, threshold_ppm = 250000, leading_ppm = 333333, experiential = 1, constrained = 1, clones = 1 }

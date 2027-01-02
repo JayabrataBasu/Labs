@@ -82,6 +82,8 @@ Reading, narrowly. On a static landscape a firm with only historical aspiration 
 - Csaszar & Siggelkow: the paper says the recipient "will randomly select" the practices it copies, so the random subset is source-fixed. The study's alternative (lowest-indexed practices) removes the beta benefit at K=8, which shows the mechanism needs a diverse random choice; it is not a free parameter of our reading.
 - Random versus successive neighbours, event order (jump first or local first), start-of-tick versus sequential template and all tie rules at 16-bit resolution made no detectable difference to the headline outputs.
 
+- Also built: timed landscape change and noisy search (`docs/engines/firm-landscape-change.md`: Levinthal Figs 6, 7, 9; Fig 9 is only partly reproduced), representation shifting (`docs/engines/firm-representation-shift.md`: G&L Fig 9 reproduced, Fig 10 semi-intelligent arm NOT reproduced, Fig 11 direction only), March Figs 3 and 4 and Levinthal Fig 8 (`docs/engines/march-figures-3-4.md`, `docs/engines/levinthal-fig8.md`).
+
 ## What this version does not show
 It reproduces the **qualitative** Levinthal pattern (single peak at K=0; more distinct forms at higher K; long jumps lift fitness) in an exploratory 10-seed run (`experiments/firm-levinthal-explore.toml`, not registered). It does not reproduce his published figure values; I have not compared curves. Survival, births, noise, and changing environments are not built.
 

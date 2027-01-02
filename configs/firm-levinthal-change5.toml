@@ -1,0 +1,45 @@
+# Levinthal 1997 Fig 7 setting (five decisions, chosen by a keyed draw at the change; which five is not given in the paper). Same as firm-levinthal-change.toml otherwise:
+# Figs 6, 7, 9 setting (DR-031): N = 10, 100 firms, survival (linear reading) - search - births, landscape respecified in
+# period 25, the firms that exist at the end of period 24 are the incumbents. Noise-free here (noise_ppm = 0 = search.local / search.long_jump exactly).
+# Order matters and is declared: the change first (so survival of period 25 is on the new landscape), then selection, search, the cohort measure.
+# Choices the paper leaves open: python/evolab/engines/firm/mechanisms/{landscape_change,noisy_search,selection}.py, docs/engines/firm-landscape-change.md.
+engine = "firm"
+seed = 1
+
+[world]
+firms = 100
+n = 10
+k = 1
+neighbours = "successive"
+shared = 10
+enumerate_optima = false
+
+[[rules]]
+id = "world.landscape_change"
+version = 1
+stream = 3
+params = { at_tick = 25, repeat_every = 0, count = 5, explicit = [], choice = "each_time" }
+
+[[rules]]
+id = "selection.survival_birth"
+version = 1
+stream = 7
+params = { survival = "linear", genetic_load_ppm = 0, load_source = "computed" }
+
+[[rules]]
+id = "search.noisy_local"
+version = 1
+stream = 1
+params = { noise_ppm = 0, reference = "true" }
+
+[[rules]]
+id = "search.noisy_long_jump"
+version = 1
+stream = 2
+params = { probability_ppm = 1000000, noise_ppm = 0, reference = "true" }
+
+[[rules]]
+id = "measure.incumbent_cohort"
+version = 1
+stream = 8
+params = { at_tick = 24 }

@@ -1,0 +1,27 @@
+# EXPLORATORY (DR-031): direction of Gavetti & Levinthal (2000) Fig 9 (shifting representations, pure cognitive). Not registered; no inference.
+# The paper does not state the random-shift probability: shift_ppm is swept. Other open choices: docs/engines/firm-representation-shift.md.
+name = "firm-representation-shift-fig9-explore"
+engine = "firm"
+base_config = "../configs/firm-representation-shift.toml"
+ticks = 50
+series_every = 1
+threads = 1
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100]
+primary_outcome = "semi_intelligent_fitness_total"
+aim = "Compare fixed, random-shift and semi-intelligent-shift groups (30 firms each, cloned starts, one landscape per run) over 50 periods; sweep the random-shift probability."
+estimand = "Mean over runs of group fitness total / (30 * 10 * 65536), per group and tick (0.5 is the random-form level)."
+analysis_plan = "Exploratory: no inference."
+
+[[arms]]
+name = "run"
+transforms = []
+
+[[sweeps]]
+name = "shift"
+paths = ["rules.5.params.shift_ppm"]
+values = [10000, 30000, 100000, 300000, 1000000]
+
+[[sweeps]]
+name = "experiential"
+paths = ["rules.5.params.experiential"]
+values = [0]

@@ -7,12 +7,16 @@ Choices the sources do not fix, declared here (docs/engines/firm.md):
   drawn without replacement per locus; Levinthal footnote 4 says similar behaviour, Kauffman 1989).
 - Random draws: the counter-based keyed scheme of DR-003, stream 0 (reserved for world set-up, as in the cell kernel):
   tick 0 = initial forms, tick 1 = contribution tables, tick 2 = interaction sets.
+- A timed landscape change (world.landscape_change) redraws the contribution table of chosen decisions with NEW keys (tick tag
+  1000 + 2c for a common function, 1001 + 2c for a firm's private one, c the number of the change), so the earlier tables, which are
+  never redrawn for other decisions, are untouched. The interaction sets (partners) never change.
 """
 from ..philox import below, draw
 
 WORLD_STREAM = 0
 TICK_INIT, TICK_TABLE, TICK_NEIGHBOURS = 0, 1, 2
 TICK_SHARED_SET, TICK_FIRM_TABLE, TICK_FIRM_NEIGHBOURS = 3, 5, 6
+TICK_CHANGE = 1000   # landscape change number c (0, 1, ...) draws its new tables at tick tag 1000 + 2c (common) and 1001 + 2c (private); set-up tags are 0..6
 CONTRIBUTION_BITS = 16
 MAX_N = 32          # a firm is one 32-bit word of decisions
 MAX_K = 15          # the table index has K+1 bits and must fit the 16-bit draw index
@@ -37,6 +41,16 @@ class Landscape:
         for i in range(n):
             tick, subject = self._key(i, TICK_TABLE, TICK_FIRM_TABLE)
             self.table.append([draw(seed, WORLD_STREAM, tick, subject, s)[0] >> (32 - CONTRIBUTION_BITS) for s in range(1 << (k + 1))])
+        self._bounds = None
+
+    def redraw(self, decision, change):
+        """Replace the contribution table of `decision` by a new draw: change number `change` (0, 1, ...). A decision whose function is
+        common to all firms gets the same new table in every landscape object; a private one gets the firm's own new table.
+        Invalidates the cached bounds. The partners of the decision are not redrawn."""
+        if not 0 <= decision < self.n:
+            raise ValueError("decision out of range")
+        tick, subject = self._key(decision, TICK_CHANGE + 2 * change, TICK_CHANGE + 2 * change + 1)
+        self.table[decision] = [draw(self.seed, WORLD_STREAM, tick, subject, s)[0] >> (32 - CONTRIBUTION_BITS) for s in range(1 << (self.k + 1))]
         self._bounds = None
 
     def _key(self, i, common_tick, private_tick):
