@@ -7,6 +7,7 @@ import statistics
 import sys
 import tempfile
 import unittest
+from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -695,6 +696,148 @@ class CognitiveSearch(unittest.TestCase):
             mutate(cfg)
             with self.assertRaises(ValueError):
                 fe.Engine(cfg)
+
+
+def aspiration_config(n=8, k=4, firms=8, seed=1, a=800000, w=0, below=1000000, above=0, **kw):
+    cfg = config(n=n, k=k, firms=firms, seed=seed, local=False, **kw)
+    cfg["rules"] = [{"id": "search.aspiration", "version": 1, "stream": 5,
+                     "params": {"memory_ppm": a, "social_ppm": w, "below_ppm": below, "above_ppm": above}}]
+    return cfg
+
+
+def reference_aspiration_run(cfg, ticks):
+    """Independent stepper: aspiration kept as an exact Fraction, everything else written from the rule's description."""
+    from fractions import Fraction
+    w, p = cfg["world"], cfg["rules"][0]["params"]
+    n, k, seed, firms, stream = w["n"], w["k"], cfg["seed"], w["firms"], cfg["rules"][0]["stream"]
+    ref = Reference(n, k, "successive", seed)
+    forms = [tuple((philox.draw(seed, 0, 0, f, 0)[0] >> i) & 1 for i in range(n)) for f in range(firms)]
+    level = [Fraction(ref.fitness(x)) for x in forms]
+    A, W = Fraction(p["memory_ppm"], 10**6), Fraction(p["social_ppm"], 10**6)
+    trace = []
+    for tick in range(1, ticks + 1):
+        start = [ref.fitness(x) for x in forms]
+        for f in range(firms):
+            perf = ref.fitness(forms[f])
+            chance = p["below_ppm"] if perf <= level[f] else p["above_ppm"]
+            if (philox.draw(seed, stream, tick, f, n)[0] * 10**6) >> 32 < chance:
+                order = list(range(n))
+                for j in range(n - 1):
+                    r = (philox.draw(seed, stream, tick, f, j)[0] * (n - j)) >> 32
+                    order[j], order[j + r] = order[j + r], order[j]
+                for d in order:
+                    cand = list(forms[f])
+                    cand[d] ^= 1
+                    if ref.fitness(tuple(cand)) > perf:
+                        forms[f] = tuple(cand)
+                        break
+            others = sum(start[g] for g in range(firms) if g != f)
+            social = Fraction(others, firms - 1) if firms > 1 else Fraction(perf)
+            level[f] = A * level[f] + (1 - A) * ((1 - W) * perf + W * social)
+        trace.append(list(level))
+    return [sum(v << i for i, v in enumerate(x)) for x in forms], trace[-1]
+
+
+class AspirationRule(unittest.TestCase):
+    def test_trajectories_equal_the_independent_stepper_and_the_level_is_within_a_millionth_of_exact(self):
+        for cfg in (aspiration_config(seed=1), aspiration_config(seed=2, w=500000, below=900000, above=100000), aspiration_config(seed=3, a=0, w=1000000, above=300000),
+                    aspiration_config(seed=4, a=1000000), aspiration_config(seed=5, a=950000, w=250000, firms=12, above=50000)):
+            e = fe.Engine(cfg)
+            for _ in range(60):
+                e.step()
+            forms, exact = reference_aspiration_run(cfg, 60)
+            self.assertEqual(e.forms, forms, cfg["rules"][0]["params"])
+            for got, want in zip(e.rules[0].level, exact):
+                self.assertLessEqual(abs(Fraction(got, 10**6) - want), Fraction(60, 10**6))
+
+    def test_with_certain_search_in_both_regions_it_is_plain_first_improvement_local_search(self):
+        asp = fe.Engine(aspiration_config(seed=7, below=1000000, above=1000000))
+        plain = fe.Engine(config(n=8, k=4, firms=8, seed=7, local=True))
+        plain.rules[0].stream = 5
+        for _ in range(30):
+            asp.step()
+            plain.step()
+        self.assertEqual(asp.forms, plain.forms)
+
+    def test_on_a_flat_landscape_ties_are_not_improvements(self):
+        e = fe.Engine(aspiration_config(seed=2, n=6, k=2, firms=10, below=1000000, above=1000000))
+        e.landscape.table = [[100] * len(row) for row in e.landscape.table]
+        start = list(e.forms)
+        for _ in range(10):
+            e.step()
+        self.assertEqual(e.forms, start)
+        self.assertEqual(e.rules[0].searches, 100)
+
+    def test_with_no_search_nothing_ever_moves(self):
+        e = fe.Engine(aspiration_config(seed=3, below=0, above=0))
+        start = list(e.forms)
+        for _ in range(20):
+            e.step()
+        self.assertEqual(e.forms, start)
+
+    def test_a_firm_above_aspiration_does_not_search_and_one_at_or_below_it_does(self):
+        e = fe.Engine(aspiration_config(seed=4, n=8, k=4, firms=6, below=1000000, above=0))
+        rule = e.rules[0]
+        perf = [e.fitness(f, e.forms[f]) * 10**6 for f in range(6)]
+        rule.level = [perf[0] - 1, perf[1], perf[2] + 1, perf[3] - 1, perf[4], perf[5] + 1]   # above, at, below, above, at, below
+        start = list(e.forms)
+        e.step()
+        for f in (0, 3):
+            self.assertEqual(e.forms[f], start[f], f"firm {f} is above aspiration and must not search")
+        self.assertEqual(rule.below_count, 4)            # firms 1, 2, 4, 5: the tie counts as below
+        self.assertEqual(rule.searches, 4)
+        for f in (1, 2, 4, 5):
+            has_better = any(e.fitness(f, start[f] ^ (1 << d)) > e.fitness(f, start[f]) for d in range(8))
+            self.assertEqual(e.forms[f] != start[f], has_better, f)
+
+    def test_memory_one_never_changes_the_aspiration_and_memory_zero_follows_performance(self):
+        e = fe.Engine(aspiration_config(seed=5, a=1000000, firms=5))
+        start = list(e.rules[0].level)
+        for _ in range(15):
+            e.step()
+        self.assertEqual(e.rules[0].level, start)
+        z = fe.Engine(aspiration_config(seed=5, a=0, firms=5, below=0))
+        z.step()
+        self.assertEqual(z.rules[0].level, [z.fitness(f, z.forms[f]) * 10**6 for f in range(5)])
+
+    def test_pure_social_aspiration_is_the_mean_of_the_others_and_excludes_self(self):
+        e = fe.Engine(aspiration_config(seed=6, a=0, w=1000000, firms=4, below=0))
+        before = [e.fitness(f, e.forms[f]) for f in range(4)]
+        e.step()
+        for f in range(4):
+            others = sum(before[g] for g in range(4) if g != f)
+            self.assertEqual(e.rules[0].level[f], others * 10**6 // 3)
+
+    def test_the_fixed_point_level_is_a_floor_of_the_exact_value_and_never_passes_performance_from_below(self):
+        e = fe.Engine(aspiration_config(seed=8, a=970000, firms=3, below=0))
+        P = [e.fitness(f, e.forms[f]) * 10**6 for f in range(3)]
+        e.rules[0].level = [x - 5 * 10**6 for x in P]           # start 5 units below constant performance
+        for _ in range(400):
+            e.step()
+            for f in range(3):
+                self.assertLess(e.rules[0].level[f], P[f])
+
+    def test_social_aspiration_puts_a_firm_that_is_behind_the_others_below_and_only_it(self):
+        e = fe.Engine(aspiration_config(seed=9, a=0, w=1000000, firms=6, below=1000000, above=0))
+        e.step()                                         # levels become the mean of the others' tick-1 performance
+        rule = e.rules[0]
+        perf = [e.fitness(f, e.forms[f]) for f in range(6)]
+        expect_below = [perf[f] * 10**6 <= rule.level[f] for f in range(6)]
+        count = rule.below_count
+        e.step()
+        self.assertEqual(rule.below_count - count, sum(expect_below))
+        self.assertTrue(0 < sum(expect_below) < 6)       # some firms lag the others, some do not
+
+    def test_parameters_are_range_checked_and_the_series_has_the_columns(self):
+        for bad in ("memory_ppm", "social_ppm", "below_ppm", "above_ppm"):
+            for v in (-1, 1000001):
+                cfg = aspiration_config()
+                cfg["rules"][0]["params"][bad] = v
+                with self.assertRaises(ValueError):
+                    fe.Engine(cfg)
+        e = fe.Engine(aspiration_config())
+        e.step()
+        self.assertTrue({"aspiration_total_ppm", "searches", "below_aspiration"} <= set(e.row()))
 
 
 class Transforms(unittest.TestCase):

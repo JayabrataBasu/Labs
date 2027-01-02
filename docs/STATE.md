@@ -22,7 +22,7 @@ The one place that says where everything stands. It links to evidence and does n
 | Bonds and sharing raise population, buffer a shock or show pair synergy where other routes exist (DR-030, rq2a to rq2e) | **Not supported** | `RQ2-REPORT.md`, `data/rq2*` | Entities unchanged (A1, A2, B3, B4, C1, C2); cull drop and recovery differ by a few percent or ticks (D); forked bonded pairs do worse at 400 ticks (E2, -25). Evolved bonds are rare (about 1%). Cause of E2 untested. |
 | Bond positive control and complement matching (rq2g, rq2b B1/B2) | Registered, done, **by construction** | `RQ2-REPORT.md` | Instrument works; matching rule pairs complementary tags. Not discovery. |
 | Interdependence, specialization, boundary, recovery and bonded-pair synergy measures (DR-029) | Used in a registered round; discriminate where the rule forces structure | `RQ2-REPORT.md` | Recovery measure hit a ceiling (all runs recovered, D2 not evaluable). Reciprocal fraction from few bonds is noisy. |
-| Firm engine v0: NK landscape with local search and long jumps (DR-031) | **Built, tested, exploratory only** | `docs/engines/firm.md`, `experiments/firm-levinthal-explore.toml` | Matches Levinthal 1997 qualitatively; figure values not compared; survival/births not built. Nothing registered. |
+| Firm engine v0: NK landscape, local search, long jumps, Csaszar-Siggelkow imitation, Gavetti-Levinthal cognitive search, aspiration-gated search (DR-031) | **Built, tested, exploratory only** | `docs/engines/firm.md`, `experiments/firm-*-explore.toml` | Directions match the papers' text; figure values not compared; survival/births, March 1991, Lazer-Friedman not built; every mechanism has declared choices the papers leave open. Nothing registered. |
 
 ## What exists
 

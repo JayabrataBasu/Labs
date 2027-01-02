@@ -234,4 +234,68 @@ class CognitiveExperiential:
                 break
 
 
-REGISTRY = {cls.id: cls for cls in (LocalSearch, LongJump, LocalThenImitate, CognitiveExperiential)}
+class Aspiration:
+    """search.aspiration v1 - performance-feedback (problemistic) search: Cyert & March 1963 as formalised by Levinthal & March 1981
+    (exponentially weighted historical aspiration) and Greve 2003, chapters 3 and 5 (historical and social aspiration; search that
+    falls with performance and is more likely below aspiration). The papers fix the SHAPE of the rules, not the numbers.
+
+    Each tick a firm with performance P (its fitness) and aspiration L searches with probability `below_ppm` if P <= L (Greve
+    eq. 5.1 counts P = L as below) and `above_ppm` otherwise (a step response, Greve Fig 3.2a; the spline of Fig 3.2b has no
+    published coefficients). Searching is one first-improvement local move (the LocalSearch move, same draws). Then the aspiration
+    is updated:
+        target = (1 - w) * P + w * mean of the other firms' P      (w = social_ppm / 1e6; Greve eq. 5.4 with w_a = 1, self excluded)
+        L      = A * L + (1 - A) * target                          (A = memory_ppm / 1e6; Greve eq. 3.1 = Levinthal & March's average)
+    so the aspiration used at tick t was built from performance up to t-1. Other firms' P is read from the forms at the start of
+    the tick (firm order does not matter). Exact integer arithmetic: L is stored times 1,000,000 and floored, so it is within
+    1e-6 of the exact rational value (the exact recursion never reaches P from below either).
+    Declared, not in the papers: the initial aspiration is the firm's initial performance; the step probabilities; that the
+    search act is one local move; that P is the raw integer fitness. A firm whose performance stays above its aspiration
+    stops searching and falls back into search only when L overtakes P (P falls, or, with social_ppm > 0, others improve).
+    """
+    id, version = "search.aspiration", 1
+    PARAMS = {"memory_ppm": int, "social_ppm": int, "below_ppm": int, "above_ppm": int}
+    ONE = 1_000_000
+
+    def __init__(self, stream, params):
+        self.stream = stream
+        self.a, self.w, self.p_below, self.p_above = (params[k] for k in ("memory_ppm", "social_ppm", "below_ppm", "above_ppm"))
+        for key, v in params.items():
+            if not 0 <= v <= self.ONE:
+                raise ValueError(f"{key} must be in 0..1000000")
+        self.searches = self.below_count = 0
+
+    def check(self, engine):
+        self.level = [engine.fitness(f, b) * self.ONE for f, b in enumerate(engine.forms)]
+
+    def state_bytes(self, engine):
+        return b"".join(x.to_bytes(16, "little") for x in self.level) + self.searches.to_bytes(8, "little") + self.below_count.to_bytes(8, "little")
+
+    def columns(self, engine):
+        return {"aspiration_total_ppm": sum(self.level), "searches": self.searches, "below_aspiration": self.below_count}
+
+    def apply(self, engine, firm, tick):
+        ONE, firms = self.ONE, len(engine.forms)
+        bits = engine.forms[firm]
+        performance = engine.fitness(firm, bits)
+        is_below = performance * ONE <= self.level[firm]
+        self.below_count += is_below
+        chance = self.p_below if is_below else self.p_above
+        if below(draw(engine.seed, self.stream, tick, firm, engine.n)[0], ONE) < chance:
+            self.searches += 1
+            order = list(range(engine.n))
+            for j in range(engine.n - 1):
+                pick = j + below(draw(engine.seed, self.stream, tick, firm, j)[0], engine.n - j)
+                order[j], order[pick] = order[pick], order[j]
+            for decision in order:
+                candidate = bits ^ (1 << decision)
+                if engine.fitness(firm, candidate) > performance:
+                    engine.forms[firm] = candidate
+                    engine.counts["local_moves"] += 1
+                    break
+        others = sum(engine.fitness(g, engine.before[g]) for g in range(firms) if g != firm)
+        social = others * ONE // (firms - 1) if firms > 1 else performance * ONE
+        target = ((ONE - self.w) * performance * ONE + self.w * social) // ONE
+        self.level[firm] = (self.a * self.level[firm] + (ONE - self.a) * target) // ONE
+
+
+REGISTRY = {cls.id: cls for cls in (LocalSearch, LongJump, LocalThenImitate, CognitiveExperiential, Aspiration)}

@@ -1,0 +1,27 @@
+# EXPLORATORY (DR-031): what does aspiration-gated search do on a static NK landscape? Not registered; no inference.
+# Compared with always searching (above_ppm = 1000000). Levinthal & March 1981 and Greve 2003 fix the form of the rules, not these values.
+name = "firm-aspiration-explore"
+engine = "firm"
+base_config = "../configs/firm-aspiration.toml"
+ticks = 100
+series_every = 10
+threads = 1
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+primary_outcome = "fitness_total"
+aim = "Final performance and cumulative search effort under historical-only and social aspiration, with always-search as the reference."
+estimand = "Mean over seeds of fitness_total and searches at tick 100 per cell."
+analysis_plan = "Exploratory: no inference."
+
+[[arms]]
+name = "run"
+transforms = []
+
+[[sweeps]]
+name = "social"
+paths = ["rules.1.params.social_ppm"]
+values = [0, 500000, 1000000]
+
+[[sweeps]]
+name = "above"
+paths = ["rules.1.params.above_ppm"]
+values = [0, 100000, 1000000]

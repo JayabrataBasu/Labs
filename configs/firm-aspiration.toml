@@ -1,0 +1,18 @@
+# Firm world for aspiration-gated search (DR-031): 50 firms, N = 10, K = 5. Rule shapes from Levinthal & March 1981 and Greve 2003;
+# numeric values are declared choices (python/evolab/engines/firm/rules.py, docs/engines/firm.md).
+engine = "firm"
+seed = 1
+
+[world]
+firms = 50
+n = 10
+k = 5
+neighbours = "successive"
+shared = 10
+enumerate_optima = true
+
+[[rules]]
+id = "search.aspiration"
+version = 1
+stream = 1
+params = { memory_ppm = 800000, social_ppm = 0, below_ppm = 1000000, above_ppm = 0 }

@@ -58,6 +58,23 @@ Exploratory, not registered (`experiments/firm-cognitive-explore.toml`; N=10, K=
 
 Reading, stated narrowly. (1) The joint firms lead early by about .02 and the lead is gone by T=50, the direction of the paper's Fig 6; its size is not compared. (2) Replacing the best point by a random one removes the lead and, when the choice is locked in, leaves the joint firms worse at T=50 (.660): the early lead comes from the computation, not from having a representation. (3) Experiential firms given enough tick-1 evaluations to reach a local peak are at .700 at T=5, above the joint firms at that time: the cognitive advantage here is an advantage in evaluations per period, as the paper's free argmax implies. The value 1024 is not a matched budget, it is an upper bound on what evaluations could buy; a matched-budget arm needs a price for the argmax, which the paper does not give. No survival is modelled, so the paper's survival effect is untested here.
 
+## Aspiration-gated search: `search.aspiration` (Levinthal & March 1981; Greve 2003 ch. 3 and 5)
+Sources fix the shape, not the numbers. Historical aspiration is the exponentially weighted average L = A*L + (1-A)*P (Greve eq. 3.1, Levinthal & March's rule); social aspiration is the mean of the other firms' performance (Greve eq. 5.4, self excluded); they are mixed with weight `social_ppm`. A firm searches (one first-improvement local move) with probability `below_ppm` if P <= L (Greve counts P = L as below) and `above_ppm` otherwise: the step response of Greve's Fig 3.2a. His preferred kinked spline (Fig 3.2b) has no published coefficients, so it is not built. Levinthal & March's own search rule is a success/failure propensity model and is not built. Declared where the papers are silent: initial aspiration = initial performance; the step probabilities; the search act; performance = raw integer fitness; others' performance read at the start of the tick. Arithmetic is exact integers (L stored times 10^6, floored): the tests check it stays within 60e-6 of an exact `Fraction` recursion over 60 ticks and never passes P from below, which also holds for the exact recursion.
+
+Tests: independent stepper with exact Fractions on five configs; certain search in both regions equals plain first-improvement search; no search moves nothing; above-aspiration firms do not search and ties count as below; memory 1 freezes L, memory 0 follows P; pure social level equals the others' mean; flat-landscape ties; eight deliberate faults (tie as above, response swapped, self in the social mean, memory weight swapped, social read after moves, rounding up, weak acceptance, zero initial aspiration), all caught (weak acceptance only after the flat-landscape test was added).
+
+Exploratory, not registered (`experiments/firm-aspiration-explore.toml`; 50 firms, N=10, K=5, static landscape, memory 0.8, 40 runs per cell). Mean performance at tick 100, search attempts per run, firms at a local optimum:
+
+| social weight | above-aspiration search | performance | attempts | at local optimum |
+|---|---|---|---|---|
+| 0 | 0 | .569 | 189 | 7.6 |
+| 0 | 0.1 | .691 | 665 | 49.4 |
+| 0 | 1 (always search) | .691 | 5000 | 50.0 |
+| 0.5 | 0 | .687 | 1759 | 41.5 |
+| 1 | 0 | .684 | 1968 | 41.7 |
+
+Reading, narrowly. On a static landscape a firm with only historical aspiration stops as soon as its first move succeeds, because L trails P from below and never overtakes it (satisficing). That is a consequence of the declared rule, not a finding about firms. Social aspiration keeps below-average firms searching, so most of the performance is recovered with about 35-40% of the attempts of always searching; this is also close to by construction (roughly half the firms are below the mean at any time). The paper-level claims (search rises below aspiration, the kink, the response to slack) are not tested, since there are no shocks, no slack and no competition in this world.
+
 ## What this version does not show
 It reproduces the **qualitative** Levinthal pattern (single peak at K=0; more distinct forms at higher K; long jumps lift fitness) in an exploratory 10-seed run (`experiments/firm-levinthal-explore.toml`, not registered). It does not reproduce his published figure values; I have not compared curves. Survival, births, noise, and changing environments are not built.
 
