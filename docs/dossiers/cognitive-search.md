@@ -105,3 +105,6 @@ BUILD WITH CAVEATS (as a contrast/search-mode plugin, not the core organizationa
 ## 10. Corrections from the second-pass review (see cognitive-search.review.md)
 - Every "[verified: OCR]" claim about Gavetti & Levinthal 2000 is unreproducible: the cited Wharton URL is the 2005 paper (Gavetti, Levinthal & Rivkin). Do not use the OCR numbers (e.g. 0.099/0.129) as targets. Treat all GL2000 details as unverified.
 - GLR2005 Tables 3-5 have different sample sizes (10,000 firms/1,000 families; 20,000/2,000; 3,000/300); the dossier implies one setup. GLR2005 is the better-supported first target.
+
+## 11. Corrections after reading the papers (2027-01-02; see specs/ and the second-pass review)
+- The Gavetti & Levinthal 2000 details are reproducible from the EBSCO copy and the page images (specs/cognitive-group.md): exponent 2^(N-N1), mortality 1-F/Fmax, 45+45 clones, shift threshold 25% below the maximum, 8 of 10 contributions redrawn every 5 periods in the dynamic landscape. Csaszar & Levinthal 2016 is a different design (T-step local search in a representation; N and M not stated). The cognitive advantage in GL2000 is partly a free evaluation budget and is transient without selection.

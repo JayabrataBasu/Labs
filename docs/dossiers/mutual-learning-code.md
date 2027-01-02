@@ -97,3 +97,6 @@ BUILD WITH CAVEATS, conditional on a primary-source read.
 ## 10. Corrections from the second-pass review (see mutual-learning-code.review.md)
 - "Kavanagh 2011" merges two works (EGOS 2011 paper "The lost experiment in exploration and exploitation" and the Emerald chapter, vol. 37, 2013). Quotes tagged verified from the cora file are unchecked. The "pp. 1141-1175 of preprint text" are line numbers.
 - Jo Eq. 14, 27, 28 re-derived and confirmed for Jo's binary model; Eq. 35 not re-derived. Chanda & Miller (2019) three discrepancies remain unread.
+
+## 11. Corrections after reading the papers (2027-01-02; see specs/ and the second-pass review)
+- March 1991 is read (two identical copies). p1 = socialization, p2 = code learning, p3 turnover, p4 turbulence (March defines them); m = 30, n = 50, 80 runs. The three Chanda & Miller discrepancies are confirmed: net-correct knowledge measure, random +/-1 for zero beliefs of superior-group members, two-step belief updating. Only the all-three-features model reproduces Figure 1 (about .977/.955/.857 at p1 = 0.1). Details and unspecified rules: specs/march-group.md.

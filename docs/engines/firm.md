@@ -1,0 +1,49 @@
+# Firm engine v0 (DR-031)
+
+Firms are strings of N binary decisions on an NK landscape. Mechanisms are rules listed in the config and applied in order to each firm, every tick. Everything in firm state is an integer. Source: `python/evolab/engines/firm/`. Config: `configs/firm-nk.toml`. Specification sources: `docs/dossiers/specs/` (every quote machine-checked against `literature/text/`, which is git-ignored).
+
+## What a source fixes, and what we chose
+
+| Item | Source says | Engine does |
+|---|---|---|
+| Landscape | N binary decisions; contribution of decision i depends on itself and K others; fitness is the **average** of N contributions; contributions uniform on [0, 1], one per combination (Levinthal 1997 s2) | Contributions are integers uniform on 0..65535; fitness is the **sum** (compared, never divided). Ties are therefore real |
+| Interaction set | K **successive** elements, circular (Levinthal s2, footnote 4); K random others "similar behaviour" | `neighbours = "successive"` (default use) or `"random"` (K distinct others per locus, keyed partial Fisher-Yates). Whether the two differ is an open question in the literature (`nk-landscape-search.md` s10) |
+| Local search | Neighbourhood = one-decision variants; adopt "the first superior form that it discovers", not the steepest (Levinthal s2.1) | First improvement. **Declared:** examination order is a keyed random permutation redrawn each tick; "superior" = strictly greater; at most one move per tick |
+| Long jump | Each period draw a new form, all N decisions anew at random; adopt if superior (s2.1) | Same, with `probability_ppm` (1000000 = every tick, the paper's baseline); strict improvement |
+| Order within a period | "Local and distant search" (s2.3); which first is not given | Rules apply in the **listed order**: this is a parameter of the config, not hidden |
+| Survival and births | Survival depends on fitness relative to the maximum; births copy or randomize by genetic load (s2.2); formula for survival **not given** | **Not built in v0.** Adaptation only (the paper's Fig 1 and 3 setting) |
+| Competition | None in Levinthal, Rivkin 2000, Csaszar-Siggelkow 2010 | None |
+
+## Randomness
+Counter-based Philox4x32-10 exactly as the Rust kernel (`crates/lab-rng`); both are tested against the three published Random123 vectors. World set-up uses stream 0 (tick 0: initial forms; tick 1: contribution tables; tick 2: random interaction sets); rule streams are 1..65535 and distinct. A firm's draws are keyed by firm id, so the order in which firms are visited does not change results (tested).
+
+## Tests (all in `python/tests/test_firm_engine.py`)
+- RNG known answers; draw layout equals the kernel's; out-of-range keys refused.
+- Every one of the 2^N forms has the fitness given by an **independently written reference landscape**, for six (N, K, structure) settings.
+- **Differential trajectories:** the engine's forms after 35 ticks equal an independently written stepper, for four configs; the pinned hash is confirmed by the reference.
+- Known answers: K=0 has one peak and all firms reach it; without jumps every firm ends on a local optimum found by exhaustive search; fitness never falls and local moves change at most one decision; the expected number of distinct initial forms matches 1024(1-(1-1/1024)^100) = 95.32 (Levinthal reports 95.44, 95.57, 95.61, 0.6 to 1.4 standard errors above it); for K=N-1 the mean number of local optima is about 2^N/(N+1).
+- Ties are not improvements (a flat landscape never moves). This test was added after a deliberate fault (`>=` instead of `>`) went unnoticed; all seven deliberate faults tried are now caught.
+- Strict configs: unknown, missing, or out-of-range keys refused; no defaults.
+
+## Imitation: `search.local_then_imitate` (Csaszar & Siggelkow 2010)
+Best-improvement local search until stuck, then one imitation period copying `beta` practices exactly, unevaluated, from the best firm (`targeting` = discriminant: from the S shared decisions; nondiscriminant: from all N). Each firm has its own landscape with S shared contribution functions (`world.shared`; S = N is one common landscape). Declared where the paper is silent: template chosen from the forms at the start of the tick; "best" = performance scaled 0..1,000,000 between the landscape's worst and best form (integer, rounded down); ties to the lowest firm index; equal-best local alternatives to the lowest decision index; a shared function shares its interaction partners too. Tested against an independently written stepper (five configs), with eight deliberate faults, of which seven were caught at first and the eighth (template read after earlier firms moved) only after a targeted test was added.
+
+Exploratory check, not registered (`experiments/firm-imitation-explore.toml`: N = 12, M = 5, S = N, nondiscriminant, 60 runs per cell; the paper averages 1,000): mean scaled performance at T = 4 / 10 / 100.
+
+| K | beta | T=4 | T=10 | T=100 |
+|---|---|---|---|---|
+| 2 | 0 | 0.894 | 0.933 | 0.933 |
+| 2 | 2 | 0.892 | 0.935 | 0.991 |
+| 2 | 8 | 0.888 | 0.978 | 0.996 |
+| 10 | 0 | 0.807 | 0.808 | 0.808 |
+| 10 | 4 | 0.729 | 0.781 | 0.922 |
+| 10 | 6 | 0.728 | 0.819 | 0.926 |
+| 10 | 12 | 0.877 | 0.893 | 0.893 |
+
+This has the direction the paper reports (K = 2: little effect of beta at T = 4, rising with beta at T = 10, a fast rise for beta of 1 to 2 in the long run; K = 10: intermediate beta worst at T = 4 and best at T = 100). I did not compare values with the paper's figures, and 60 runs per cell is a small sample.
+
+## What this version does not show
+It reproduces the **qualitative** Levinthal pattern (single peak at K=0; more distinct forms at higher K; long jumps lift fitness) in an exploratory 10-seed run (`experiments/firm-levinthal-explore.toml`, not registered). It does not reproduce his published figure values; I have not compared curves. Survival, births, noise, and changing environments are not built.
+
+## Next (each from the extracted specs, with open rules named)
+Imitation (Lazer-Friedman copy-and-revert vs Csaszar-Siggelkow exact copy when stuck: two different mechanisms), cognitive search (Gavetti-Levinthal 2000 with a budget-matched control), the March 1991 model with Chanda-Miller's three program features, aspiration (Levinthal-March 1981 moving-average rule; Greve's spline response).

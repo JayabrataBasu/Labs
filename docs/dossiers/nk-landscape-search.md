@@ -83,3 +83,6 @@ BUILD WITH CAVEATS, conditional on a primary-source read.
 - The "conflicting evidence" on random vs adjacent neighbours is overstated: Buzas & Dinitz compare Latin-square designs by an analytic expected count under normal weights; Ochoa et al. count optima under uniform random neighbour sampling. They do not test the same contrast. Treat neighbourhood structure as a declared parameter, not a resolved question.
 - "K raises local optima" is in Buzas & Dinitz Sec. IV and introduction, not the abstract. The orthant formula is exact only for normal weights.
 - "Snared on low local peaks" (Rivkin 2000) was not found in any source read: drop it.
+
+## 11. Corrections after reading the papers (2027-01-02; see specs/ and the second-pass review)
+- Reverses section 10: "snared on low local peaks" IS in the Rivkin 2000 abstract (specs/imitation-group.md, machine-checked). Levinthal 1997 is now read: landscape, first-improvement search, long jump and the open rules (survival formula, examination order, ties, steps per period) are in specs/levinthal-arend-group.md. Levinthal never ran K=N-1 (largest K was 8, a memory limit) and reports no terminal fitness by K; the prediction in section 4 that long jumps raise terminal fitness at higher K is not a Levinthal result. "K=0 and K=1 indistinguishable" holds only for survival after a landscape change under heavy search noise.

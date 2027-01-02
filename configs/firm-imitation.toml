@@ -1,0 +1,19 @@
+# Firm world for imitation (DR-031): M = 5 firms, N = 12 decisions, K other randomly chosen decisions per contribution
+# (Csaszar & Siggelkow 2010, section 3.4), all contribution functions shared (S = N). Best-improvement local search, and when
+# stuck one imitation period copying beta practices exactly from the best firm. Choices the paper leaves open: docs/engines/firm.md.
+engine = "firm"
+seed = 1
+
+[world]
+firms = 5
+n = 12
+k = 2
+neighbours = "random"
+shared = 12
+enumerate_optima = true
+
+[[rules]]
+id = "search.local_then_imitate"
+version = 1
+stream = 1
+params = { beta = 2, targeting = "nondiscriminant" }

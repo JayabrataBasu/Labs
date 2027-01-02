@@ -1,0 +1,26 @@
+# Firm world v0 (DR-031): 100 firms of N = 10 binary decisions on an NK landscape (Levinthal 1997, section 2). K is the
+# number of other decisions each decision's contribution depends on; neighbours = "successive" is Levinthal's main case.
+# Mechanisms run in the listed order each tick: one first-improvement local move, then a random long-jump attempt.
+# Choices the paper leaves open are declared in docs/engines/firm.md.
+engine = "firm"
+seed = 1
+
+[world]
+firms = 100
+n = 10
+k = 5
+neighbours = "successive"
+shared = 10
+enumerate_optima = true
+
+[[rules]]
+id = "search.local"
+version = 1
+stream = 1
+params = {}
+
+[[rules]]
+id = "search.long_jump"
+version = 1
+stream = 2
+params = { probability_ppm = 1000000 }

@@ -99,3 +99,6 @@ Three biggest uncertainties
 - Fixed-point rounding claim is WRONG as written. For integer values HA'-P = floor(a(HA-P)/D): with floor rounding A can be stuck only BELOW P, by less than D/(D-a) units, and reaches a fixed point; it does not accumulate. Half-up rounding gives a symmetric stuck error. Choose and declare the rounding rule; test it.
 - Sinha et al. say the weights "sum to one" (contradicting their eq. 4); unresolved. Their headline finding that the Cyert-March coefficients sum to 0.78 is omitted above; the convex-hull test fails on their own estimates. Their "separate" model multiplies by growth rates.
 - "2023 INFORMS paper" is probably Zeijen et al., Strategy Science 10(3):263-279, counted twice.
+
+## 11. Corrections after reading the papers (2027-01-02; see specs/ and the second-pass review)
+- Levinthal & March 1981 uses G_t = b1*P_(t-1) + (1-b1)*G_(t-1) (b1 = 0.1), not the Cyert-March three-term rule, and its search is not gap-triggered (binary success/failure, propensities updated by 0/1 reinforcement). Greve ch. 3 and 5: weights sum to one by construction; the search response is a linear spline with a kink at P = L (P = L counts as below aspiration), no coefficients given. Audia & Greve 2006: 11 firms, 178 firm-years; small firms cut expansion below aspiration. Full detail: specs/aspiration-group.md.

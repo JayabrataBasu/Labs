@@ -4,3 +4,6 @@ target/
 spikes/**/bench
 .superpowers/
 runs/
+
+# copyrighted papers kept locally
+literature/

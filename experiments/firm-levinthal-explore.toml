@@ -1,0 +1,25 @@
+# EXPLORATORY (DR-031): wiring and first look at the firm engine. Not registered; no inference.
+name = "firm-levinthal-explore"
+engine = "firm"
+base_config = "../configs/firm-nk.toml"
+ticks = 48
+series_every = 6
+threads = 1
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+primary_outcome = "fitness_total"
+aim = "Check that the engine runs through the experiment layer and shows the qualitative pattern Levinthal (1997) describes: local search only, then local search with long jumps, at K = 0, 1 and 5."
+estimand = "Per arm and K, the distribution over seeds of total fitness, distinct forms and the share of firms at a local optimum at tick 48."
+analysis_plan = "Exploratory: no inference."
+
+[[arms]]
+name = "local_only"
+transforms = [{ name = "null.no_long_jump" }]
+
+[[arms]]
+name = "local_and_jump"
+transforms = []
+
+[[sweeps]]
+name = "k"
+paths = ["world.k"]
+values = [0, 1, 5]

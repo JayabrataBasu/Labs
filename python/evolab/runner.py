@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tomllib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -22,6 +23,22 @@ def lab_binary():
         if (release / name).exists():
             return str(release / name)
     raise FileNotFoundError("lab binary not found: run `cargo build --release` or set LAB_BIN")
+
+
+def engine_command(engine):
+    """The command prefix of an engine: the Rust binary for `cell`, this package's Python module for `firm` (DR-031)."""
+    if engine == "cell":
+        return [lab_binary()]
+    if engine == "firm":
+        return [sys.executable, "-m", "evolab.engines.firm"]
+    raise ValueError(f"unknown engine {engine!r}")
+
+
+def engine_env(engine):
+    env = dict(os.environ)
+    if engine != "cell":
+        env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1]) + os.pathsep + env.get("PYTHONPATH", "")
+    return env
 
 
 def source_hash(folder=Path(__file__).resolve().parent):
@@ -52,15 +69,15 @@ def _uncommitted(paths):
 
 
 def _run_one(job):
-    binary, out, config_text, ticks, series_every, threads, observe, recovery = job
+    binary, out, config_text, ticks, series_every, threads, observe, recovery, engine = job
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     clear_run_folder(out)
     (out / "config.toml").write_text(config_text)
-    command = [binary, "run", str(out / "config.toml"), "--ticks", str(ticks), "--threads", str(threads), "--out", str(out), "--series-every", str(series_every)]
+    command = [*binary, "run", str(out / "config.toml"), "--ticks", str(ticks), "--threads", str(threads), "--out", str(out), "--series-every", str(series_every)]
     if observe:
         command += ["--observe-window", str(observe["window"]), "--observe-count", str(observe["count"])]
-    done = subprocess.run(command, capture_output=True, text=True)
+    done = subprocess.run(command, capture_output=True, text=True, env=engine_env(engine))
     if done.returncode != 0:
         return {"ok": False, "out": str(out), "error": done.stderr.strip()}
     manifest = json.loads((out / "manifest.json").read_text())
@@ -69,7 +86,7 @@ def _run_one(job):
     if observe or recovery:
         try:
             if observe:
-                result["measures"].update(_analyse(binary, out, tomllib.loads(config_text), ticks, observe))
+                result["measures"].update(_analyse(binary[0], out, tomllib.loads(config_text), ticks, observe))
             if recovery:
                 result["measures"].update(resilience.measure(series_rows(out / "series.csv"), recovery))
         except Exception as error:  # a failed analysis is a failed run, reported with the others
@@ -121,14 +138,15 @@ def run_experiment(spec_path, out_root, jobs, exploratory=False):
     base_cfg = tomllib.loads(base_path.read_text())
     runs = specmod.expand(spec, base_cfg)
     root.mkdir(parents=True, exist_ok=True)
-    binary = lab_binary()
-    version = subprocess.run([binary, "--version"], capture_output=True, text=True).stdout.strip()
+    engine = spec.get("engine", "cell")
+    binary = engine_command(engine)
+    version = subprocess.run([*binary, "--version"], capture_output=True, text=True, env=engine_env(engine)).stdout.strip()
     (root / "experiment.json").write_text(json.dumps({
         "name": spec["name"], "registered": not exploratory, "spec_text": text, "spec_sha256": specmod.sha256(text.encode()),
-        "base_config": str(base_path), "lab_binary": binary, "lab_sha256": _file_sha256(binary), "lab_version": version, "analysis_sha256": source_hash(), "n_runs": len(runs),
+        "base_config": str(base_path), "engine": engine, "lab_binary": " ".join(binary), "lab_sha256": _file_sha256(binary[0]) if engine == "cell" else source_hash(), "lab_version": version, "analysis_sha256": source_hash(), "n_runs": len(runs),
         "primary_outcome": spec["primary_outcome"], "analysis_plan": spec["analysis_plan"]}, indent=1) + "\n")
     work = [(binary, str(root / r["arm"] / r["point"] / f"seed-{r['seed']}"), toml_out.dumps(r["config"]), spec["ticks"],
-             spec["series_every"], spec["threads"], spec.get("observe"), spec.get("resilience")) for r in runs]
+             spec["series_every"], spec["threads"], spec.get("observe"), spec.get("resilience"), engine) for r in runs]
     with ProcessPoolExecutor(max_workers=jobs) as pool:
         results = list(pool.map(_run_one, work))
     failed = [r for r in results if not r["ok"]]

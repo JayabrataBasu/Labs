@@ -145,3 +145,6 @@ Three biggest uncertainties:
 ## 10. Corrections from the second-pass review (see imitation-diffusion.review.md)
 - Known-answer test 4 (hub-spoke: 99 agents converge on the best initial performer) is DERIVED, not verified: in Lazer & Friedman that sentence describes the totally connected network. For hub-spoke the paper says only slightly worse in the short run and slightly better in the long run than totally connected.
 - "Asynchronous" in the paper refers to the timing of looking at the network; within-round order and ties are unstated. "Dislodging" (Csaszar & Siggelkow) is not in the abstract. The NetLogo model is credited to Joshua Becker, not the Network Dynamics Group. The GitHub reimplementation's runner scripts are not implemented. Shore et al. 2015 is readable at arXiv 1406.7586.
+
+## 11. Corrections after reading the papers (2027-01-02; see specs/ and the second-pass review)
+- Reverses section 10: "dislodging" IS in the Csaszar & Siggelkow abstract. Rivkin 2000 (error model theta, J decisions) and Csaszar & Siggelkow 2010 (exact copy of beta practices from the best of M = 5 firms when stuck, no accept test, never reverted) are now read: specs/imitation-group.md. That rule is the opposite of Lazer & Friedman copy-and-revert: two mechanisms. None of the three papers models competition. Lazer & Friedman text is not in literature/.

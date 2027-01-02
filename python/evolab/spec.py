@@ -101,6 +101,11 @@ def load(spec_path):
         _folder_name("arm", arm)
     if len(set(names)) != len(names):
         raise ValueError("arm names must be unique")
+    engine = spec.get("engine", "cell")
+    if engine not in ("cell", "firm"):
+        raise ValueError(f"engine must be 'cell' or 'firm', not {engine!r}")
+    if engine != "cell" and ("observe" in spec or "resilience" in spec):
+        raise ValueError(f"[observe] and [resilience] are measures of the cell engine; the {engine} engine does not support them")
     registered.check(spec)
     base_path = (spec_path.parent / spec["base_config"]).resolve()
     if "resilience" in spec:

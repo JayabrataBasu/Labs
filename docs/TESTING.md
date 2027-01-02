@@ -104,3 +104,4 @@ machine. **Not checked:** Safari, Windows or macOS browsers, screen readers, sma
 - No independent review of the code (a separate bug sweep is planned; see `docs/BUG-SWEEP.md`).
 - Hostile-input testing of the checkpoint decoder is limited to hand-written cases (no fuzzing).
 - Performance measured on one laptop.
+- Firm engine (DR-031): Python only; checked against a second implementation written in the tests and against Levinthal's qualitative pattern, not against his published curves. Survival and births are not built. Cross-platform hashes are not yet in CI (the engine has a pinned hash test, run by the Python suite).

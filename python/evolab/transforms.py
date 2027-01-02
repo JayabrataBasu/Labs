@@ -163,7 +163,30 @@ def cull(cfg, tick=None, probability_ppm=None, recycle=None, **_):
     return cfg
 
 
+def _remove_firm_rule(cfg, rule_id):
+    if cfg.get("engine") != "firm":
+        raise ValueError(f"this transform is for the firm engine (config engine is {cfg.get('engine', 'cell')!r})")
+    kept = [r for r in cfg["rules"] if r["id"] != rule_id]
+    if len(kept) == len(cfg["rules"]):
+        raise ValueError(f"the config has no {rule_id} rule, so this null would change nothing")
+    cfg = copy.deepcopy(cfg)
+    cfg["rules"] = kept
+    return cfg
+
+
+def no_long_jump(cfg):
+    """Firm engine: firms search only locally (Levinthal 1997, section 3.1, local adaptation alone)."""
+    return _remove_firm_rule(cfg, "search.long_jump")
+
+
+def no_local_search(cfg):
+    """Firm engine: firms only try random long jumps."""
+    return _remove_firm_rule(cfg, "search.local")
+
+
 REGISTRY = {
+    "null.no_long_jump": no_long_jump,
+    "null.no_local_search": no_local_search,
     "null.no_joint_division": no_joint_division,
     "null.no_bonds": no_bonds,
     "perturb.cull": cull,
