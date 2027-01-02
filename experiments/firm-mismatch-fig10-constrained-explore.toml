@@ -1,0 +1,29 @@
+# EXPLORATORY investigation of a reproduction mismatch (docs/engines/mismatch-investigation.md). Not registered; no inference.
+# Question: Does restricting experiential search to the unrepresented decisions (constrained = 1) explain the Fig 10 mismatch?
+# EXPLORATORY (DR-031): direction of Gavetti & Levinthal (2000) Fig 10 (shifting representations, joint cognitive + experiential). Not registered; no inference.
+# The paper does not state the random-shift probability: shift_ppm is swept. Other open choices: docs/engines/firm-representation-shift.md.
+name = "firm-mismatch-fig10-constrained"
+engine = "firm"
+base_config = "../configs/firm-representation-shift.toml"
+ticks = 50
+series_every = 1
+threads = 1
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]
+primary_outcome = "semi_intelligent_fitness_total"
+aim = "Does restricting experiential search to the unrepresented decisions (constrained = 1) explain the Fig 10 mismatch? Hypothesis H2: freeing the joint firms to search all N decisions (constrained = 0) changes the fixed, random and semi-intelligent levels so that the semi-intelligent arm falls below fixed. Joint condition, shift_ppm 0.1 (placeholder), 60 seeds, 50 ticks."
+estimand = "Mean over seeds of each group's fitness_total / (30 x 10 x 65536) at ticks 30 and 50."
+analysis_plan = "Exploratory: no inference; cell means only (scripts/mismatch_tables.py)."
+
+[[arms]]
+name = "run"
+transforms = []
+
+[[sweeps]]
+name = "constrained"
+paths = ["rules.5.params.constrained"]
+values = [1, 0]
+
+[[sweeps]]
+name = "experiential"
+paths = ["rules.5.params.experiential"]
+values = [1]

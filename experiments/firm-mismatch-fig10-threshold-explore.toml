@@ -1,0 +1,29 @@
+# EXPLORATORY investigation of a reproduction mismatch (docs/engines/mismatch-investigation.md). Not registered; no inference.
+# Question: Does shift frequency explain why the semi-intelligent arm is above the fixed arm here but far below it in G&L 2000 Fig 10?
+# EXPLORATORY (DR-031): direction of Gavetti & Levinthal (2000) Fig 10 (shifting representations, joint cognitive + experiential). Not registered; no inference.
+# The paper does not state the random-shift probability: shift_ppm is swept. Other open choices: docs/engines/firm-representation-shift.md.
+name = "firm-mismatch-fig10-threshold"
+engine = "firm"
+base_config = "../configs/firm-representation-shift.toml"
+ticks = 50
+series_every = 1
+threads = 1
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100]
+primary_outcome = "semi_intelligent_fitness_total"
+aim = "Does shift frequency explain why the semi-intelligent arm is above the fixed arm here but far below it in G&L 2000 Fig 10? Hypothesis H1: if the semi-intelligent arm shifted often enough (lower trigger threshold) its performance would fall below the fixed arm. Sweep threshold_ppm 0, 100000, 250000, 500000 (trigger when more than this share below the population maximum), joint (experiential = 1) and pure cognitive (experiential = 0), 100 seeds, 50 ticks."
+estimand = "Mean over seeds of each group's fitness_total / (30 firms x 10 decisions x 65536) at tick 50, and cumulative semi-intelligent shifts per firm."
+analysis_plan = "Exploratory: no inference; cell means only (scripts/mismatch_tables.py)."
+
+[[arms]]
+name = "run"
+transforms = []
+
+[[sweeps]]
+name = "threshold"
+paths = ["rules.5.params.threshold_ppm"]
+values = [0, 100000, 250000, 500000]
+
+[[sweeps]]
+name = "experiential"
+paths = ["rules.5.params.experiential"]
+values = [1, 0]
