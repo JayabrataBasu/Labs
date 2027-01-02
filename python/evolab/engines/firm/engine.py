@@ -93,6 +93,12 @@ class Engine:
         here = self.fitness(firm, bits)
         return all(self.fitness(firm, bits ^ (1 << d)) <= here for d in range(self.n))
 
+    def extra_columns(self):
+        extra = {}
+        for rule in self.rules:
+            extra.update(getattr(rule, "columns", lambda engine: {})(self))
+        return extra
+
     def row(self):
         fits = [self.fitness(f, b) for f, b in enumerate(self.forms)]
         top = self.global_fitness
@@ -100,12 +106,12 @@ class Engine:
         return {"tick": self.tick, "firms": len(fits), "fitness_total": sum(fits), "fitness_max": max(fits), "fitness_min": min(fits),
                 "distinct_forms": len(set(self.forms)), "at_local_optimum": sum(self.is_local_optimum(b, f) for f, b in enumerate(self.forms)),
                 "global_fitness": "" if top is None else top, "at_global_optimum": "" if top is None else sum(f == top for f in fits), "scaled_ppm_total": scaled,
-                "local_moves": self.counts["local_moves"], "jumps": self.counts["jumps"], "imitations": self.counts["imitations"]}
+                "local_moves": self.counts["local_moves"], "jumps": self.counts["jumps"], "imitations": self.counts["imitations"], **self.extra_columns()}
 
     def state_hash(self):
         data = self.tick.to_bytes(8, "little") + b"".join(b.to_bytes(4, "little") for b in self.forms)
-        if any(r.id == "search.local_then_imitate" for r in self.rules):      # the pending-imitation flags are state too
-            data += bytes(int(x) for x in self.wants_imitation)
+        for rule in self.rules:                                  # rules that keep state of their own add it to the hash
+            data += getattr(rule, "state_bytes", lambda engine: b"")(self)
         return hashlib.sha256(data).hexdigest()
 
 
@@ -129,7 +135,7 @@ def run(cfg, ticks, series_every, out):
             rows.append(engine.row())
     seconds = max(time.perf_counter() - started, 1e-9)
     with open(out / "series.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=SERIES_COLUMNS)
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
     config_text = json.dumps(cfg, sort_keys=True)

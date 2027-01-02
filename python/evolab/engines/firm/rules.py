@@ -75,6 +75,9 @@ class LocalThenImitate:
         if self.targeting not in ("discriminant", "nondiscriminant"):
             raise ValueError("targeting must be 'discriminant' or 'nondiscriminant'")
 
+    def state_bytes(self, engine):
+        return bytes(int(x) for x in engine.wants_imitation)
+
     def check(self, engine):
         limit = len(engine.shared) if self.targeting == "discriminant" else engine.n
         if not 0 <= self.beta <= limit:
@@ -109,4 +112,126 @@ class LocalThenImitate:
             engine.counts["local_moves"] += 1
 
 
-REGISTRY = {cls.id: cls for cls in (LocalSearch, LongJump, LocalThenImitate)}
+class CognitiveExperiential:
+    """search.cognitive_experiential v1 - Gavetti & Levinthal 2000 (ASQ 45(1):113-137), sections "Cognitive search", "Experiential
+    search" and "Joint search".
+
+    A firm's representation is a set of N1 of its N decisions. A point of the representation is valued at the average fitness of
+    the 2^(N-N1) actual forms consistent with it. "Joint" firms use it once, in period 1 (tick 1): they set their N1 represented
+    decisions to the best point of the representation, keep their existing values for the others (the paper: existing practices
+    serve as defaults), and from tick 2 search experientially over the remaining decisions (`constrained` = 1) or over all N
+    (`constrained` = 0). "Experiential" firms search over all N from tick 1: each tick one trial, a random untried decision is
+    flipped and kept if fitness is strictly higher, otherwise reverted and remembered as failed; when every allowed decision has
+    failed at the current form the firm is stuck. Moving clears the memory.
+
+    The first `joint_firms` firms are joint, the rest experiential. With `clones` = 1 the second half of the firms start as exact
+    clones (form and representation) of the first half, differing only in search mode (the paper's design; needs joint_firms =
+    firms / 2). Fitness is compared as integer sums of contributions, so the argmax is exact.
+
+    Not in the paper, declared here: representation = a uniformly random N1-subset (keyed partial Fisher-Yates); ties in the
+    argmax go to the lowest point; tick 1 is the cognitive choice only (no experiential trial for joint firms); the order of
+    trials is a keyed random draw among untried decisions. Two controls the paper lacks, for the "free off-line evaluation" problem:
+    `choice` = "random" replaces the argmax by a random point (the value of the computation itself), and `extra_first_trials`
+    gives EXPERIENTIAL firms that many additional trials at tick 1 (a budget-matched experiential arm).
+    """
+    id, version = "search.cognitive_experiential", 1
+    PARAMS = {"n1": int, "joint_firms": int, "clones": int, "constrained": int, "choice": str, "extra_first_trials": int}
+
+    def __init__(self, stream, params):
+        self.stream = stream
+        self.n1, self.joint_firms, self.clones = params["n1"], params["joint_firms"], params["clones"]
+        self.constrained, self.choice, self.extra = params["constrained"], params["choice"], params["extra_first_trials"]
+        if self.choice not in ("argmax", "random"):
+            raise ValueError("choice must be 'argmax' or 'random'")
+        if self.clones not in (0, 1) or self.constrained not in (0, 1) or self.extra < 0:
+            raise ValueError("clones and constrained are 0 or 1; extra_first_trials is not negative")
+
+    def check(self, engine):
+        n, firms = engine.n, len(engine.forms)
+        if engine.shared_count != n:
+            raise ValueError("cognitive search needs one landscape for everybody (world.shared = n)")
+        if n > 16:
+            raise ValueError("cognitive search averages over all 2^N forms: n <= 16")
+        if not 1 <= self.n1 < n:
+            raise ValueError(f"n1 must be in 1..{n - 1}")
+        if not 0 <= self.joint_firms <= firms:
+            raise ValueError("joint_firms must be in 0..firms")
+        if self.clones and (firms % 2 or self.joint_firms != firms // 2):
+            raise ValueError("clones needs an even number of firms and joint_firms = firms / 2")
+        self.everything = (1 << n) - 1
+        self.values = [engine.fitness(0, b) for b in range(1 << n)]      # the one landscape, evaluated once
+        self.rep, self.tried = [], [0] * firms
+        for f in range(firms):
+            source = f - firms // 2 if self.clones and f >= firms // 2 else f
+            pool = list(range(n))
+            for j in range(self.n1):
+                pick = j + below(draw(engine.seed, self.stream, 0, source, j)[0], n - j)
+                pool[j], pool[pick] = pool[pick], pool[j]
+            self.rep.append(sum(1 << d for d in pool[: self.n1]))
+            if source != f:
+                engine.forms[f] = engine.forms[source]
+        self.done_cognition = [False] * firms
+
+    def state_bytes(self, engine):
+        return b"".join(r.to_bytes(4, "little") + t.to_bytes(4, "little") for r, t in zip(self.rep, self.tried)) + bytes(int(x) for x in self.done_cognition)
+
+    def is_joint(self, firm):
+        return firm < self.joint_firms
+
+    def columns(self, engine):
+        """Outcomes per search mode, and the landscape's bounds so that performance can be scaled in analysis."""
+        fits = [engine.fitness(f, b) for f, b in enumerate(engine.forms)]
+        return {"joint_firms": self.joint_firms, "joint_fitness_total": sum(fits[: self.joint_firms]),
+                "experiential_fitness_total": sum(fits[self.joint_firms:]), "landscape_min": min(self.values), "landscape_max": max(self.values)}
+
+    def allowed(self, firm):
+        if self.is_joint(firm) and self.constrained:
+            return self.everything & ~self.rep[firm]
+        return self.everything
+
+    def cognitive_choice(self, engine, firm, tick):
+        """Best point of the representation: the assignment of the represented decisions with the highest total fitness over all completions."""
+        rep, n = self.rep[firm], engine.n
+        positions = [d for d in range(n) if rep >> d & 1]
+        totals = [0] * (1 << self.n1)
+        for bits, value in enumerate(self.values):
+            point = 0
+            for j, d in enumerate(positions):
+                point |= (bits >> d & 1) << j
+            totals[point] += value
+        if self.choice == "argmax":
+            best = max(range(len(totals)), key=lambda p: (totals[p], -p))
+        else:
+            best = below(draw(engine.seed, self.stream, tick, firm, n)[0], 1 << self.n1)
+        bits = engine.forms[firm] & ~rep
+        for j, d in enumerate(positions):
+            bits |= (best >> j & 1) << d
+        engine.forms[firm] = bits
+
+    def trial(self, engine, firm, tick, index):
+        untried = [d for d in range(engine.n) if self.allowed(firm) >> d & 1 and not self.tried[firm] >> d & 1]
+        if not untried:
+            return False
+        decision = untried[below(draw(engine.seed, self.stream, tick, firm, index)[0], len(untried))]
+        bits = engine.forms[firm]
+        candidate = bits ^ (1 << decision)
+        if self.values[candidate] > self.values[bits]:
+            engine.forms[firm] = candidate
+            self.tried[firm] = 0
+            engine.counts["local_moves"] += 1
+        else:
+            self.tried[firm] |= 1 << decision
+        return True
+
+    def apply(self, engine, firm, tick):
+        if self.is_joint(firm) and not self.done_cognition[firm]:
+            self.done_cognition[firm] = True
+            self.cognitive_choice(engine, firm, tick)
+            return
+        trials = 1 + (self.extra if tick == 1 and not self.is_joint(firm) else 0)
+        for i in range(trials):
+            if not self.trial(engine, firm, tick, i):
+                break
+
+
+REGISTRY = {cls.id: cls for cls in (LocalSearch, LongJump, LocalThenImitate, CognitiveExperiential)}

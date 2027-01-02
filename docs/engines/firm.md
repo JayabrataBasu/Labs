@@ -42,6 +42,22 @@ Exploratory check, not registered (`experiments/firm-imitation-explore.toml`: N 
 
 This has the direction the paper reports (K = 2: little effect of beta at T = 4, rising with beta at T = 10, a fast rise for beta of 1 to 2 in the long run; K = 10: intermediate beta worst at T = 4 and best at T = 100). I did not compare values with the paper's figures, and 60 runs per cell is a small sample.
 
+## Cognitive and experiential search: `search.cognitive_experiential` (Gavetti & Levinthal 2000)
+A firm's representation is N1 of its N decisions; a point of it is valued at the average fitness of the 2^(N-N1) forms consistent with it. "Joint" firms pick the best point once, at tick 1, keep their existing values for the other decisions, then search experientially (random untried decision, keep if strictly better, failures remembered, stuck when all have failed) over the unrepresented decisions (`constrained` = 1) or all N (0). Experiential firms search over all N from tick 1. `clones` = 1 makes the second half of the firms exact copies (form, representation) of the first half. Declared where the paper is silent: representation a uniformly random N1-subset; argmax ties to the lowest point; tick 1 is the cognitive choice only; trial order a keyed random draw. Two controls the paper lacks: `choice` = "random" (what the computation itself is worth) and `extra_first_trials` (tick-1 evaluations for experiential firms). Not modelled: survival and replacement (the paper's Fig 8), the dynamic landscape, representation shifting.
+
+Tests: independent implementation agrees on six configs (30 ticks); best-point optimality checked against a separate landscape reference; K=0 closed form; constraint never violated; clones identical; flat-landscape ties; nine deliberate faults tried: six caught at once, weak acceptance and the argmax tie direction only after a flat-landscape tie test was added, and one (extra trials also for joint firms) is not caught: it changes nothing because joint firms spend tick 1 on the cognitive choice.
+
+Exploratory, not registered (`experiments/firm-cognitive-explore.toml`; N=10, K=3, N1=3, 45 + 45 clones, 40 runs per cell; the paper averages 100). Mean performance (fitness / 1) of joint J and experiential E firms:
+
+| constrained | choice | tick-1 trials for E | T=5 J / E | T=10 J / E | T=50 J / E |
+|---|---|---|---|---|---|
+| yes | argmax | 0 | .632 / .608 | .676 / .653 | .700 / .701 |
+| no | argmax | 0 | .621 / .608 | .666 / .653 | .707 / .701 |
+| yes | random | 0 | .587 / .608 | .636 / .653 | .660 / .701 |
+| yes | argmax | 1024 | .632 / .700 | .676 / .700 | .700 / .700 |
+
+Reading, stated narrowly. (1) The joint firms lead early by about .02 and the lead is gone by T=50, the direction of the paper's Fig 6; its size is not compared. (2) Replacing the best point by a random one removes the lead and, when the choice is locked in, leaves the joint firms worse at T=50 (.660): the early lead comes from the computation, not from having a representation. (3) Experiential firms given enough tick-1 evaluations to reach a local peak are at .700 at T=5, above the joint firms at that time: the cognitive advantage here is an advantage in evaluations per period, as the paper's free argmax implies. The value 1024 is not a matched budget, it is an upper bound on what evaluations could buy; a matched-budget arm needs a price for the argmax, which the paper does not give. No survival is modelled, so the paper's survival effect is untested here.
+
 ## What this version does not show
 It reproduces the **qualitative** Levinthal pattern (single peak at K=0; more distinct forms at higher K; long jumps lift fitness) in an exploratory 10-seed run (`experiments/firm-levinthal-explore.toml`, not registered). It does not reproduce his published figure values; I have not compared curves. Survival, births, noise, and changing environments are not built.
 

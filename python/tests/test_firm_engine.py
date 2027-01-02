@@ -369,6 +369,70 @@ class StrictConfig(unittest.TestCase):
             fe.check(config(jump_ppm=True))
 
 
+def cognitive_config(n=10, k=3, firms=20, seed=1, n1=3, joint=10, clones=1, constrained=1, choice="argmax", extra=0):
+    cfg = config(n=n, k=k, firms=firms, seed=seed, local=False, enumerate_optima=False)
+    cfg["rules"] = [{"id": "search.cognitive_experiential", "version": 1, "stream": 4,
+                     "params": {"n1": n1, "joint_firms": joint, "clones": clones, "constrained": constrained, "choice": choice, "extra_first_trials": extra}}]
+    return cfg
+
+
+def reference_cognitive_run(cfg, ticks):
+    """Independent implementation of the Gavetti-Levinthal joint/experiential design, written with tuples and dictionaries."""
+    w, rule = cfg["world"], cfg["rules"][0]
+    p = rule["params"]
+    n, k, seed, firms, stream = w["n"], w["k"], cfg["seed"], w["firms"], rule["stream"]
+    ref = Reference(n, k, "successive", seed)
+    fit = {d: ref.fitness(d) for d in itertools.product((0, 1), repeat=n)}
+    forms = [tuple((philox.draw(seed, 0, 0, f, 0)[0] >> i) & 1 for i in range(n)) for f in range(firms)]
+    reps = []
+    for f in range(firms):
+        src = f - firms // 2 if p["clones"] and f >= firms // 2 else f
+        pool = list(range(n))
+        for j in range(p["n1"]):
+            r = (philox.draw(seed, stream, 0, src, j)[0] * (n - j)) >> 32
+            pool[j], pool[j + r] = pool[j + r], pool[j]
+        reps.append(sorted(pool[: p["n1"]]))
+        if src != f:
+            forms[f] = forms[src]
+    tried = [set() for _ in range(firms)]
+    cognised = [False] * firms
+    for tick in range(1, ticks + 1):
+        for f in range(firms):
+            joint = f < p["joint_firms"]
+            if joint and not cognised[f]:
+                cognised[f] = True
+                totals = {}
+                for d, v in fit.items():
+                    key = tuple(d[i] for i in reps[f])
+                    totals[key] = totals.get(key, 0) + v
+                order = sorted(totals, key=lambda key: sum(b << j for j, b in enumerate(key)))   # point index: first represented decision lowest
+                if p["choice"] == "argmax":
+                    best = max(order, key=lambda key: (totals[key], -sum(b << j for j, b in enumerate(key))))
+                else:
+                    idx = (philox.draw(seed, stream, tick, f, n)[0] * (1 << p["n1"])) >> 32
+                    best = order[idx]
+                new = list(forms[f])
+                for i, b in zip(reps[f], best):
+                    new[i] = b
+                forms[f] = tuple(new)
+                continue
+            trials = 1 + (p["extra_first_trials"] if tick == 1 and not joint else 0)
+            for i in range(trials):
+                allowed = [d for d in range(n) if not (joint and p["constrained"] and d in reps[f])]
+                untried = [d for d in allowed if d not in tried[f]]
+                if not untried:
+                    break
+                d = untried[(philox.draw(seed, stream, tick, f, i)[0] * len(untried)) >> 32]
+                cand = list(forms[f])
+                cand[d] ^= 1
+                if fit[tuple(cand)] > fit[forms[f]]:
+                    forms[f] = tuple(cand)
+                    tried[f] = set()
+                else:
+                    tried[f].add(d)
+    return [sum(v << i for i, v in enumerate(f)) for f in forms]
+
+
 def imitation_config(n=8, k=4, firms=6, seed=1, shared=None, beta=2, targeting="nondiscriminant"):
     cfg = config(n=n, k=k, firms=firms, seed=seed, local=False)
     cfg["world"]["shared"] = n if shared is None else shared
@@ -492,6 +556,145 @@ class Imitation(unittest.TestCase):
         for bad in (-1, 9):
             with self.assertRaises(ValueError):
                 fe.Engine(imitation_config(n=8, shared=bad))
+
+
+class CognitiveSearch(unittest.TestCase):
+    def test_trajectories_equal_the_independent_implementation(self):
+        for cfg in (cognitive_config(seed=1), cognitive_config(seed=2, constrained=0), cognitive_config(seed=3, choice="random"),
+                    cognitive_config(seed=4, extra=7), cognitive_config(seed=5, clones=0, joint=6, firms=14, n1=5, k=5), cognitive_config(seed=6, n=8, n1=7, k=0)):
+            e = fe.Engine(cfg)
+            for _ in range(30):
+                e.step()
+            self.assertEqual(e.forms, reference_cognitive_run(cfg, 30), cfg["rules"][0]["params"])
+
+    def test_at_tick_one_a_joint_firm_holds_the_best_point_of_its_representation_and_keeps_its_other_decisions(self):
+        cfg = cognitive_config(seed=8, n=9, k=4, n1=3, firms=8, joint=4)
+        e = fe.Engine(cfg)
+        rule = e.rules[0]
+        start = list(e.forms)
+        ref = Reference(9, 4, "successive", 8)
+        e.step()
+        for f in range(4):
+            positions = [d for d in range(9) if rule.rep[f] >> d & 1]
+            self.assertEqual((start[f] ^ e.forms[f]) & ~rule.rep[f], 0)
+            totals = {}
+            for bits in range(512):
+                key = tuple((bits >> d) & 1 for d in positions)
+                totals[key] = totals.get(key, 0) + ref.fitness(as_tuple(bits, 9))
+            chosen = tuple((e.forms[f] >> d) & 1 for d in positions)
+            self.assertEqual(totals[chosen], max(totals.values()))
+
+    def test_with_no_interaction_the_best_point_is_each_represented_decisions_better_value(self):
+        e = fe.Engine(cognitive_config(seed=12, n=8, k=0, n1=4, firms=6, joint=3))
+        rule = e.rules[0]
+        e.step()
+        for f in range(3):
+            for d in range(8):
+                if rule.rep[f] >> d & 1:
+                    better = 1 if e.landscape.table[d][1] > e.landscape.table[d][0] else 0
+                    self.assertEqual((e.forms[f] >> d) & 1, better)
+
+    def test_clones_start_identical_and_differ_only_in_search_mode(self):
+        e = fe.Engine(cognitive_config(seed=3, firms=10, joint=5))
+        rule = e.rules[0]
+        self.assertEqual(e.forms[:5], e.forms[5:])
+        self.assertEqual(rule.rep[:5], rule.rep[5:])
+        self.assertEqual(len(set(rule.rep[:5])), len(set(rule.rep[:5])))      # representations are per firm, several distinct ones
+        self.assertGreater(len(set(rule.rep[:5])), 1)
+
+    def test_a_constrained_joint_firm_never_changes_its_represented_decisions_after_period_one(self):
+        e = fe.Engine(cognitive_config(seed=4, constrained=1))
+        rule = e.rules[0]
+        e.step()
+        held = [e.forms[f] & rule.rep[f] for f in range(10)]
+        for _ in range(60):
+            e.step()
+            self.assertEqual([e.forms[f] & rule.rep[f] for f in range(10)], held)
+
+    def test_experiential_search_never_lowers_fitness_moves_one_decision_and_ends_stuck_at_a_local_optimum(self):
+        e = fe.Engine(cognitive_config(seed=5, n=8, k=4, firms=12, joint=6))
+        rule = e.rules[0]
+        for _ in range(200):
+            before = list(e.forms)
+            e.step()
+            for f in range(12):
+                self.assertGreaterEqual(e.fitness(f, e.forms[f]), e.fitness(f, before[f])) if not (f < 6 and e.tick == 1) else None
+                if not (f < 6 and e.tick == 1):
+                    self.assertLessEqual(bin(before[f] ^ e.forms[f]).count("1"), 1)
+        for f in range(12):
+            allowed = rule.allowed(f)
+            for d in range(8):
+                if allowed >> d & 1:
+                    self.assertLessEqual(e.fitness(f, e.forms[f] ^ (1 << d)), e.fitness(f, e.forms[f]))
+            self.assertEqual(rule.tried[f] & allowed, allowed)     # every allowed decision has failed: stuck
+
+    def test_the_cognitive_choice_gives_joint_firms_an_early_lead_over_their_clones(self):
+        # Direction reported by Gavetti & Levinthal 2000, Fig 6 (about 0.545 vs 0.50 in period 1); the size here is our own.
+        gaps = []
+        for seed in range(1, 61):
+            e = fe.Engine(cognitive_config(seed=seed, firms=20, joint=10))
+            e.step()
+            joint = statistics.mean(e.fitness(f, e.forms[f]) for f in range(10))
+            experiential = statistics.mean(e.fitness(f, e.forms[f]) for f in range(10, 20))
+            gaps.append((joint - experiential) / (10 * 65536))
+        se = statistics.stdev(gaps) / math.sqrt(len(gaps))
+        self.assertGreater(statistics.mean(gaps), 4 * se)
+        self.assertGreater(statistics.mean(gaps), 0.01)
+
+    def test_ties_in_the_cognitive_choice_go_to_the_lowest_point_and_ties_are_not_improvements(self):
+        e = fe.Engine(cognitive_config(seed=2, n=8, k=2, firms=8, joint=4, n1=3))
+        rule = e.rules[0]
+        rule.values = [7] * 256                       # a flat landscape: every total is equal
+        start = list(e.forms)
+        e.step()
+        for f in range(4):
+            self.assertEqual(e.forms[f] & rule.rep[f], 0)                                   # point 0: all represented decisions 0
+            self.assertEqual(e.forms[f] & ~rule.rep[f], start[f] & ~rule.rep[f])
+        for _ in range(10):
+            before = list(e.forms)
+            e.step()
+            self.assertEqual(e.forms, before)                                               # no trial is an improvement
+
+    def test_a_random_choice_in_the_representation_is_worse_than_the_best_point(self):
+        def lead(choice):
+            out = []
+            for seed in range(1, 41):
+                e = fe.Engine(cognitive_config(seed=seed, choice=choice))
+                start = list(e.forms)
+                e.step()
+                out.append(statistics.mean(e.fitness(f, e.forms[f]) - e.fitness(f, start[f]) for f in range(10)))
+            return statistics.mean(out)
+        self.assertGreater(lead("argmax"), lead("random") + 1000)
+
+    def test_extra_first_trials_let_an_experiential_firm_reach_its_local_optimum_in_period_one(self):
+        e = fe.Engine(cognitive_config(seed=9, n=8, k=3, firms=8, joint=4, extra=400))
+        e.step()
+        for f in range(4, 8):
+            self.assertTrue(e.is_local_optimum(e.forms[f], f))
+        plain = fe.Engine(cognitive_config(seed=9, n=8, k=3, firms=8, joint=4, extra=0))
+        plain.step()
+        self.assertFalse(all(plain.is_local_optimum(plain.forms[f], f) for f in range(4, 8)))
+
+    def test_the_series_carries_the_rule_columns_and_they_add_up(self):
+        e = fe.Engine(cognitive_config(seed=3, firms=10, joint=5))
+        e.step()
+        row = e.row()
+        self.assertEqual(row["joint_fitness_total"] + row["experiential_fitness_total"], row["fitness_total"])
+        self.assertEqual((row["joint_firms"], row["landscape_min"] < row["landscape_max"]), (5, True))
+        with tempfile.TemporaryDirectory() as d:
+            fe.run(cognitive_config(seed=3, firms=10, joint=5), 4, 2, d)
+            header = (Path(d) / "series.csv").read_text().splitlines()[0].split(",")
+        self.assertEqual(header[: len(fe.SERIES_COLUMNS)], fe.SERIES_COLUMNS)
+        self.assertIn("joint_fitness_total", header)
+
+    def test_bad_configurations_are_refused(self):
+        for mutate in (lambda c: c["rules"][0]["params"].update(n1=0), lambda c: c["rules"][0]["params"].update(n1=10), lambda c: c["rules"][0]["params"].update(choice="best"),
+                       lambda c: c["rules"][0]["params"].update(joint_firms=9), lambda c: c["rules"][0]["params"].update(constrained=2),
+                       lambda c: c["rules"][0]["params"].update(extra_first_trials=-1), lambda c: c["world"].update(shared=5), lambda c: c["world"].update(n=17, k=3)):
+            cfg = cognitive_config()
+            mutate(cfg)
+            with self.assertRaises(ValueError):
+                fe.Engine(cfg)
 
 
 class Transforms(unittest.TestCase):

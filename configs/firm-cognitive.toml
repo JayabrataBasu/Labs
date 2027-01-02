@@ -1,0 +1,19 @@
+# Firm world for cognitive vs experiential search (DR-031). Gavetti & Levinthal 2000: N = 10, K = 3, N1 = 3, 90 organizations,
+# 45 "joint" (cognitive choice in period 1, then experiential search) and 45 experiential clones. One landscape per run.
+# Choices the paper leaves open are declared in python/evolab/engines/firm/rules.py and docs/engines/firm.md.
+engine = "firm"
+seed = 1
+
+[world]
+firms = 90
+n = 10
+k = 3
+neighbours = "successive"
+shared = 10
+enumerate_optima = false
+
+[[rules]]
+id = "search.cognitive_experiential"
+version = 1
+stream = 4
+params = { n1 = 3, joint_firms = 45, clones = 1, constrained = 1, choice = "argmax", extra_first_trials = 0 }

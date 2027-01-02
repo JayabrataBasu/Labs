@@ -1,0 +1,31 @@
+# EXPLORATORY (DR-031): direction of Gavetti & Levinthal (2000) Fig 6-7 and two controls the paper lacks. Not registered.
+name = "firm-cognitive-explore"
+engine = "firm"
+base_config = "../configs/firm-cognitive.toml"
+ticks = 50
+series_every = 5
+threads = 1
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+primary_outcome = "joint_fitness_total"
+aim = "Compare joint (cognitive choice then experiential) and experiential clones over 50 periods; constrained vs unconstrained; argmax vs random choice in the representation; experiential firms given a tick-1 evaluation budget."
+estimand = "Mean scaled performance (f - min) / (max - min) per subgroup over seeds, at each recorded tick."
+analysis_plan = "Exploratory: no inference."
+
+[[arms]]
+name = "run"
+transforms = []
+
+[[sweeps]]
+name = "constrained"
+paths = ["rules.4.params.constrained"]
+values = [1, 0]
+
+[[sweeps]]
+name = "choice"
+paths = ["rules.4.params.choice"]
+values = ["argmax", "random"]
+
+[[sweeps]]
+name = "extra"
+paths = ["rules.4.params.extra_first_trials"]
+values = [0, 1024]
