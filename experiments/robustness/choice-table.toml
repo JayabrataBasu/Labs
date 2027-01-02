@@ -1,0 +1,920 @@
+# Declared-choice table, version 1 (DRAFT, not frozen). Rules: docs/dossiers/research/choice-table.md. Loader: python/evolab/robustness.py.
+# class: core (varied), stress (run, reported, outside the classification), analysis (computed from the same runs), fixed (stated by the paper).
+# status: ready (expressible now), analysis (from existing outputs), engine (needs new engine work), unaudited (not yet checked against the code).
+# sources: A:<id> and B:<id> are the item ids in docs/dossiers/research/extraction/reader-A.md and reader-B.md.
+version = 1
+
+[[claim]]
+id = "L1"
+paper = "levinthal-1997"
+wording = "Under local adaptation alone, distinct forms at period 48 rise with K; K = 0 gives one form."
+
+[[claim]]
+id = "L3"
+paper = "levinthal-1997"
+wording = "After the period-25 change, the share of period-24 incumbents still alive falls with K."
+
+[[claim]]
+id = "C1"
+paper = "csaszar-siggelkow-2010"
+wording = "With K = 10 and a long horizon, some imitation beats none and performance peaks at a small-to-intermediate breadth (Fig 2 peak near 2 of 12)."
+
+[[claim]]
+id = "C2"
+paper = "csaszar-siggelkow-2010"
+wording = "With K = 10 and T = 4, intermediate breadth performs worse than both no imitation and full copying."
+
+[[claim]]
+id = "G1"
+paper = "gavetti-levinthal-2000"
+wording = "Joint cognitive-plus-experiential firms lead experiential-only firms early and the gap closes later."
+
+[[claim]]
+id = "G2"
+paper = "gavetti-levinthal-2000"
+wording = "In the Fig 8 population, the proportion of cognitive organizations rises over time."
+
+[[claim]]
+id = "M1"
+paper = "march-1991"
+wording = "The ordering of equilibrium code knowledge over p2 at p1 = 0.1 differs from the ordering at p1 = 0.9."
+
+[[claim]]
+id = "M2"
+paper = "march-1991"
+wording = "At equal average p1, a mix of fast and slow learners gives higher equilibrium knowledge than a homogeneous population."
+
+[[claim]]
+id = "F1"
+paper = "lazer-friedman-2007"
+wording = "A fully connected network beats a linear one early and is beaten later."
+
+[[claim]]
+id = "F2"
+paper = "lazer-friedman-2007"
+wording = "Performance is an inverted U in connectedness at t = 15 and 25."
+
+[[factor]]
+id = "lev.scan"
+paper = "levinthal-1997"
+claims = ["L1", "L3"]
+class = "core"
+sources = ["A:L-O1", "B:O-LV-2"]
+note = "scan order for the first superior neighbour"
+[[factor.level]]
+name = "random_permutation"
+status = "ready"
+[[factor.level]]
+name = "fixed_ascending"
+status = "engine"
+
+[[factor]]
+id = "lev.moves"
+paper = "levinthal-1997"
+claims = ["L1", "L3"]
+class = "core"
+sources = ["A:L-O2", "B:O-LV-1"]
+[[factor.level]]
+name = "one_step"
+status = "ready"
+[[factor.level]]
+name = "climb_within_period"
+status = "engine"
+
+[[factor]]
+id = "lev.order_local_jump"
+paper = "levinthal-1997"
+claims = ["L3"]
+class = "core"
+sources = ["B:O-LV-15"]
+note = "audited and run: swapping the listed order of search.noisy_local and search.noisy_long_jump changes the state hash"
+[[factor.level]]
+name = "local_then_jump"
+status = "ready"
+[[factor.level]]
+name = "jump_then_local"
+status = "ready"
+
+[[factor]]
+id = "lev.jumps_on"
+paper = "levinthal-1997"
+claims = ["L3"]
+class = "core"
+sources = ["A:L-O9"]
+note = "long jumps active in Fig 6"
+[[factor.level]]
+name = "on"
+status = "ready"
+[[factor.level]]
+name = "off"
+status = "ready"
+
+[[factor]]
+id = "lev.survival"
+paper = "levinthal-1997"
+claims = ["L3"]
+class = "core"
+sources = ["A:L-O12", "B:O-LV-10"]
+[[factor.level]]
+name = "linear"
+status = "ready"
+[[factor.level]]
+name = "squared"
+status = "ready"
+
+[[factor]]
+id = "lev.draw"
+paper = "levinthal-1997"
+claims = ["L3"]
+class = "core"
+sources = ["A:L-O14", "B:O-LV-10"]
+[[factor.level]]
+name = "bernoulli"
+status = "ready"
+[[factor.level]]
+name = "deterministic_expected"
+status = "engine"
+
+[[factor]]
+id = "lev.change_order"
+paper = "levinthal-1997"
+claims = ["L3"]
+class = "core"
+sources = ["A:L-O11", "A:L-O13", "B:O-LV-11", "B:O-LV-12"]
+note = "audited and run: swapping the listed order of world.landscape_change and selection.survival_birth changes the state hash; both levels are expressible, so no engine work; the series columns follow rule order"
+[[factor.level]]
+name = "change_before_draw"
+status = "ready"
+[[factor.level]]
+name = "change_after_draw"
+status = "ready"
+
+[[factor]]
+id = "lev.respecify"
+paper = "levinthal-1997"
+claims = ["L3"]
+class = "core"
+sources = ["A:L-O15", "B:O-LV-18"]
+[[factor.level]]
+name = "full_redraw"
+status = "ready"
+[[factor.level]]
+name = "perturb"
+status = "engine"
+
+[[factor]]
+id = "lev.interaction_set"
+paper = "levinthal-1997"
+claims = ["L1", "L3"]
+class = "stress"
+sources = ["A:L-O8", "B:O-LV-4"]
+note = "paper fn 4 specifies adjacent; claims random behaves similarly, no data"
+[[factor.level]]
+name = "adjacent"
+status = "ready"
+[[factor.level]]
+name = "random"
+status = "ready"
+
+[[factor]]
+id = "lev.genetic_load"
+paper = "levinthal-1997"
+claims = ["L3"]
+class = "stress"
+sources = ["A:L-O18"]
+note = "rule stated p. 940; p. 939 wording conflict"
+[[factor.level]]
+name = "stated"
+status = "ready"
+[[factor.level]]
+name = "half"
+status = "ready"
+[[factor.level]]
+name = "double"
+status = "ready"
+
+[[factor]]
+id = "lev.survival_other"
+paper = "levinthal-1997"
+claims = ["L3"]
+class = "stress"
+sources = ["A:L-O12"]
+[[factor.level]]
+name = "threshold"
+status = "ready"
+[[factor.level]]
+name = "rank_cut"
+status = "engine"
+
+[[factor]]
+id = "lev.superior_tie"
+paper = "levinthal-1997"
+claims = ["L1", "L3"]
+class = "stress"
+sources = ["A:L-O3"]
+[[factor.level]]
+name = "strict"
+status = "ready"
+[[factor.level]]
+name = "weak"
+status = "engine"
+
+[[factor]]
+id = "lev.birth_rule"
+paper = "levinthal-1997"
+claims = ["L3"]
+class = "fixed"
+sources = ["A:L-O18", "B:S13"]
+[[factor.level]]
+name = "probability_equals_genetic_load"
+status = "ready"
+
+[[factor]]
+id = "lev.incumbent_definition"
+paper = "levinthal-1997"
+claims = ["L3"]
+class = "analysis"
+sources = ["A:L-O16", "B:O-LV-17"]
+[[factor.level]]
+name = "alive_at_24_newborns_excluded"
+status = "analysis"
+[[factor.level]]
+name = "replicas_of_incumbents_counted"
+status = "analysis"
+
+[[factor]]
+id = "lev.run_length"
+paper = "levinthal-1997"
+claims = ["L1", "L3"]
+class = "analysis"
+sources = ["A:L-O5", "B:O-LV-13"]
+[[factor.level]]
+name = "48"
+status = "analysis"
+[[factor.level]]
+name = "50"
+status = "analysis"
+
+[[factor]]
+id = "cs.template_timing"
+paper = "csaszar-siggelkow-2010"
+claims = ["C1", "C2"]
+class = "core"
+sources = ["A:C-O4", "B:O-CS-4"]
+[[factor.level]]
+name = "start_of_period"
+status = "ready"
+[[factor.level]]
+name = "sequential"
+status = "engine"
+
+[[factor]]
+id = "cs.stuck_timing"
+paper = "csaszar-siggelkow-2010"
+claims = ["C1", "C2"]
+class = "core"
+sources = ["A:C-O3", "B:O-CS-2"]
+note = "audited: search.local_then_imitate sets wants_imitation when stuck and imitates the following tick"
+[[factor.level]]
+name = "imitate_next_period"
+status = "ready"
+[[factor.level]]
+name = "same_period"
+status = "engine"
+
+[[factor]]
+id = "cs.copied_subset"
+paper = "csaszar-siggelkow-2010"
+claims = ["C1", "C2"]
+class = "core"
+sources = ["A:C-O6", "B:O-CS-5"]
+note = "audited: targeting = nondiscriminant draws beta practices from all N; a pool of only the differing practices does not exist"
+[[factor.level]]
+name = "drawn_from_all_n"
+status = "ready"
+[[factor.level]]
+name = "differing_only"
+status = "engine"
+
+[[factor]]
+id = "cs.scaling"
+paper = "csaszar-siggelkow-2010"
+claims = ["C1", "C2"]
+class = "core"
+sources = ["A:C-O8", "B:O-CS-3"]
+note = "audited: the best firm is ranked by engine.scaled_ppm (needs enumerate_optima); ranking raw fitness is not an option"
+[[factor.level]]
+name = "raw"
+status = "engine"
+[[factor.level]]
+name = "scaled_01"
+status = "ready"
+
+[[factor]]
+id = "cs.kset"
+paper = "csaszar-siggelkow-2010"
+claims = ["C1", "C2"]
+class = "core"
+sources = ["A:C-O7", "B:O-CS-6"]
+note = "audited: a shared decision has common partners and table (world.py); a shared table with firm-specific partners is not expressible"
+[[factor.level]]
+name = "common_to_sharers"
+status = "ready"
+[[factor.level]]
+name = "firm_specific"
+status = "engine"
+
+[[factor]]
+id = "cs.practices_rule"
+paper = "csaszar-siggelkow-2010"
+claims = ["C1", "C2"]
+class = "stress"
+sources = ["A:C-O6"]
+note = "lowest-indexed flips the claim in firm-sensitivity.md"
+[[factor.level]]
+name = "random_subset"
+status = "ready"
+[[factor.level]]
+name = "lowest_indexed"
+status = "engine"
+
+[[factor]]
+id = "cs.tie_rules"
+paper = "csaszar-siggelkow-2010"
+claims = ["C1", "C2"]
+class = "stress"
+sources = ["A:C-O5", "A:C-O9", "B:O-CS-4", "B:O-CS-19"]
+[[factor.level]]
+name = "lowest_index"
+status = "unaudited"
+[[factor.level]]
+name = "random"
+status = "unaudited"
+
+[[factor]]
+id = "cs.horizon"
+paper = "csaszar-siggelkow-2010"
+claims = ["C1"]
+class = "stress"
+sources = ["B:O-CS-11"]
+note = "text says essentially identical, Fig 2 shows a gap"
+[[factor.level]]
+name = "100"
+status = "ready"
+[[factor.level]]
+name = "1000"
+status = "ready"
+
+[[factor]]
+id = "cs.partners"
+paper = "csaszar-siggelkow-2010"
+claims = ["C1", "C2"]
+class = "fixed"
+sources = ["A:C-O7"]
+[[factor.level]]
+name = "k_partners_random_p665"
+status = "ready"
+
+[[factor]]
+id = "cs.aggregation"
+paper = "csaszar-siggelkow-2010"
+claims = ["C1", "C2"]
+class = "analysis"
+sources = ["A:C-O2", "B:O-CS-1"]
+[[factor.level]]
+name = "mean_of_all"
+status = "analysis"
+[[factor.level]]
+name = "best_firm"
+status = "analysis"
+
+[[factor]]
+id = "cs.t_indexing"
+paper = "csaszar-siggelkow-2010"
+claims = ["C1", "C2"]
+class = "analysis"
+sources = ["A:C-O1"]
+[[factor.level]]
+name = "end_of_period_t"
+status = "analysis"
+[[factor.level]]
+name = "start_of_period_t"
+status = "analysis"
+
+[[factor]]
+id = "cs.pairing"
+paper = "csaszar-siggelkow-2010"
+claims = ["C1", "C2"]
+class = "analysis"
+sources = ["A:C-O10", "B:O-CS-9"]
+[[factor.level]]
+name = "paired_landscapes"
+status = "analysis"
+[[factor.level]]
+name = "fresh_landscapes"
+status = "analysis"
+
+[[factor]]
+id = "gl.constrained"
+paper = "gavetti-levinthal-2000"
+claims = ["G1", "G2"]
+class = "core"
+sources = ["A:G-O4", "B:O-GL-1"]
+[[factor.level]]
+name = "free_dims_only"
+status = "ready"
+[[factor.level]]
+name = "all_n"
+status = "ready"
+
+[[factor]]
+id = "gl.trials"
+paper = "gavetti-levinthal-2000"
+claims = ["G1", "G2"]
+class = "core"
+sources = ["A:G-O1", "B:O-GL-2"]
+note = "audited: one trial per tick (extra trials only at tick 1 for experiential firms)"
+[[factor.level]]
+name = "one_per_period"
+status = "ready"
+[[factor.level]]
+name = "all_untried"
+status = "engine"
+
+[[factor]]
+id = "gl.memory"
+paper = "gavetti-levinthal-2000"
+claims = ["G1", "G2"]
+class = "core"
+sources = ["A:G-O2", "B:O-GL-2"]
+note = "audited: the memory of failed trials is cleared on a move; no option to retain it"
+[[factor.level]]
+name = "cleared_on_move"
+status = "ready"
+[[factor.level]]
+name = "retained"
+status = "engine"
+
+[[factor]]
+id = "gl.tick1"
+paper = "gavetti-levinthal-2000"
+claims = ["G1", "G2"]
+class = "core"
+sources = ["A:G-O5", "B:O-GL-4"]
+note = "audited: joint firms make the cognitive choice at tick 1 and trial from tick 2; extra_first_trials applies to experiential firms only"
+[[factor.level]]
+name = "cognitive_plus_trial_at_tick_1"
+status = "engine"
+[[factor.level]]
+name = "cognitive_only_at_tick_1"
+status = "ready"
+
+[[factor]]
+id = "gl.n1_set"
+paper = "gavetti-levinthal-2000"
+claims = ["G1", "G2"]
+class = "core"
+sources = ["A:G-O12", "B:O-GL-7"]
+[[factor.level]]
+name = "per_organization"
+status = "ready"
+[[factor.level]]
+name = "shared_by_clone_pairs"
+status = "ready"
+
+[[factor]]
+id = "gl.dimension_choice"
+paper = "gavetti-levinthal-2000"
+claims = ["G1", "G2"]
+class = "core"
+sources = ["A:G-O3"]
+note = "audited: trials draw a random untried decision, i.e. without replacement within a memory"
+[[factor.level]]
+name = "without_replacement"
+status = "ready"
+[[factor.level]]
+name = "with_replacement"
+status = "engine"
+
+[[factor]]
+id = "gl.mortality_order"
+paper = "gavetti-levinthal-2000"
+claims = ["G2"]
+class = "core"
+sources = ["A:G-O6", "B:O-GL-13"]
+note = "audited and run: both orders of selection.mortality_replacement and the cognitive rule execute (rule order in the config) and give different state hashes"
+[[factor.level]]
+name = "mortality_first"
+status = "ready"
+[[factor.level]]
+name = "search_first"
+status = "ready"
+
+[[factor]]
+id = "gl.replicate_inherits"
+paper = "gavetti-levinthal-2000"
+claims = ["G2"]
+class = "core"
+sources = ["A:G-O7", "B:O-GL-14"]
+note = "audited: copy_firm copies form, representation, search mode, trial memory and cognition flag"
+[[factor.level]]
+name = "type_only"
+status = "engine"
+[[factor.level]]
+name = "full_replica"
+status = "ready"
+
+[[factor]]
+id = "gl.replicate_choice"
+paper = "gavetti-levinthal-2000"
+claims = ["G2"]
+class = "core"
+sources = ["B:O-GL-15"]
+note = "audited: mortality_replacement picks a uniformly random survivor; fitness-proportional parents exist only in survival_birth"
+[[factor.level]]
+name = "uniform"
+status = "ready"
+[[factor.level]]
+name = "fitness_weighted"
+status = "engine"
+
+[[factor]]
+id = "gl.fmax_scope"
+paper = "gavetti-levinthal-2000"
+claims = ["G2"]
+class = "core"
+sources = ["A:G-O8", "B:O-GL-16"]
+note = "audited: Fmax is the maximum over all firms"
+[[factor.level]]
+name = "whole_population"
+status = "ready"
+[[factor.level]]
+name = "within_type"
+status = "engine"
+
+[[factor]]
+id = "gl.mortality_draw"
+paper = "gavetti-levinthal-2000"
+claims = ["G2"]
+class = "core"
+sources = ["A:G-O10"]
+note = "audited: mortality_replacement draws a Bernoulli; only survival_birth has a deterministic (threshold) formula"
+[[factor.level]]
+name = "bernoulli"
+status = "ready"
+[[factor.level]]
+name = "deterministic"
+status = "engine"
+
+[[factor]]
+id = "gl.cognitive_values"
+paper = "gavetti-levinthal-2000"
+claims = ["G1", "G2"]
+class = "stress"
+sources = ["B:O-GL-6"]
+[[factor.level]]
+name = "exact"
+status = "ready"
+[[factor.level]]
+name = "sampled"
+status = "engine"
+
+[[factor]]
+id = "gl.cognitive_ties"
+paper = "gavetti-levinthal-2000"
+claims = ["G1", "G2"]
+class = "stress"
+sources = ["A:G-O13"]
+[[factor.level]]
+name = "lowest_index"
+status = "unaudited"
+[[factor.level]]
+name = "random"
+status = "unaudited"
+
+[[factor]]
+id = "gl.aggregation"
+paper = "gavetti-levinthal-2000"
+claims = ["G1", "G2"]
+class = "analysis"
+sources = ["A:G-O11", "B:O-GL-9"]
+[[factor.level]]
+name = "mean_over_runs"
+status = "analysis"
+[[factor.level]]
+name = "mean_over_survivors"
+status = "analysis"
+
+[[factor]]
+id = "mr.knowledge_measure"
+paper = "march-1991"
+claims = ["M1", "M2"]
+class = "core"
+sources = ["A:M-O2", "B:O-MA-2"]
+[[factor.level]]
+name = "count"
+status = "ready"
+[[factor.level]]
+name = "net"
+status = "ready"
+
+[[factor]]
+id = "mr.zero_votes"
+paper = "march-1991"
+claims = ["M1", "M2"]
+class = "core"
+sources = ["A:M-O3", "B:O-MA-3"]
+[[factor.level]]
+name = "abstain"
+status = "ready"
+[[factor.level]]
+name = "random"
+status = "ready"
+
+[[factor]]
+id = "mr.member_update"
+paper = "march-1991"
+claims = ["M1", "M2"]
+class = "core"
+sources = ["A:M-O3"]
+[[factor.level]]
+name = "one_step"
+status = "ready"
+[[factor.level]]
+name = "two_step"
+status = "ready"
+
+[[factor]]
+id = "mr.k_when_code_zero"
+paper = "march-1991"
+claims = ["M1", "M2"]
+class = "core"
+sources = ["A:M-O3", "B:O-MA-4"]
+[[factor.level]]
+name = "margin"
+status = "ready"
+[[factor.level]]
+name = "voters"
+status = "ready"
+
+[[factor]]
+id = "mr.event_order"
+paper = "march-1991"
+claims = ["M1", "M2"]
+class = "core"
+sources = ["A:M-O1", "B:O-MA-5"]
+[[factor.level]]
+name = "snapshot_synchronous"
+status = "ready"
+[[factor.level]]
+name = "sequential"
+status = "engine"
+
+[[factor]]
+id = "mr.group_rounding"
+paper = "march-1991"
+claims = ["M2"]
+class = "core"
+sources = ["A:M-O8", "B:O-MA-13"]
+note = "spec-level choice of fast_count"
+[[factor.level]]
+name = "round"
+status = "ready"
+[[factor.level]]
+name = "floor"
+status = "ready"
+
+[[factor]]
+id = "mr.zero_score"
+paper = "march-1991"
+claims = ["M1", "M2"]
+class = "stress"
+sources = ["A:M-O3"]
+note = "applies only with zero_votes = random; the earlier choice was tuned to Fig 1"
+[[factor.level]]
+name = "stored"
+status = "ready"
+[[factor.level]]
+name = "randomized"
+status = "ready"
+
+[[factor]]
+id = "mr.env_timing"
+paper = "march-1991"
+claims = ["M1", "M2"]
+class = "stress"
+sources = ["A:M-O1"]
+[[factor.level]]
+name = "end"
+status = "ready"
+[[factor.level]]
+name = "start"
+status = "ready"
+
+[[factor]]
+id = "mr.equilibrium"
+paper = "march-1991"
+claims = ["M1", "M2"]
+class = "analysis"
+sources = ["A:M-O4", "B:O-MA-6", "B:O-MA-7"]
+[[factor.level]]
+name = "state_at_tick_250"
+status = "analysis"
+[[factor.level]]
+name = "absorbing_state"
+status = "analysis"
+
+[[factor]]
+id = "mr.plotted_knowledge"
+paper = "march-1991"
+claims = ["M1", "M2"]
+class = "analysis"
+sources = ["A:M-O5", "B:O-MA-1"]
+[[factor.level]]
+name = "code"
+status = "analysis"
+[[factor.level]]
+name = "individual_mean"
+status = "analysis"
+
+[[factor]]
+id = "mr.homogeneous_comparator"
+paper = "march-1991"
+claims = ["M2"]
+class = "analysis"
+sources = ["A:M-O9", "B:O-MA-14"]
+[[factor.level]]
+name = "average_p1_same_p2"
+status = "analysis"
+[[factor.level]]
+name = "other"
+status = "analysis"
+
+[[factor]]
+id = "mr.reality_redraw"
+paper = "march-1991"
+claims = ["M1", "M2"]
+class = "analysis"
+sources = ["A:M-O6"]
+[[factor.level]]
+name = "redrawn_per_repetition"
+status = "analysis"
+[[factor.level]]
+name = "fixed"
+status = "analysis"
+
+[[factor]]
+id = "mr.run_aggregation"
+paper = "march-1991"
+claims = ["M1", "M2"]
+class = "analysis"
+sources = ["A:M-O10"]
+[[factor.level]]
+name = "mean_of_80_runs"
+status = "analysis"
+[[factor.level]]
+name = "excluding_non_equilibrium"
+status = "analysis"
+
+[[factor]]
+id = "lf.updating"
+paper = "lazer-friedman-2007"
+claims = ["F1", "F2"]
+class = "core"
+sources = ["A:F-O1", "B:O-LF-1"]
+[[factor.level]]
+name = "synchronous"
+status = "ready"
+[[factor.level]]
+name = "sequential"
+status = "engine"
+
+[[factor]]
+id = "lf.copy_search"
+paper = "lazer-friedman-2007"
+claims = ["F1", "F2"]
+class = "core"
+sources = ["B:O-LF-4"]
+note = "our reading: exclusive stages, a copier does not also flip"
+[[factor.level]]
+name = "copy_only"
+status = "ready"
+[[factor.level]]
+name = "copy_then_try_one_bit"
+status = "engine"
+
+[[factor]]
+id = "lf.local_search"
+paper = "lazer-friedman-2007"
+claims = ["F1", "F2"]
+class = "core"
+sources = ["A:F-O4", "B:O-LF-5"]
+[[factor.level]]
+name = "one_random_bit"
+status = "ready"
+[[factor.level]]
+name = "scan_or_memory"
+status = "engine"
+
+[[factor]]
+id = "lf.shortcuts"
+paper = "lazer-friedman-2007"
+claims = ["F2"]
+class = "core"
+sources = ["A:F-O8", "A:F-O9", "B:O-LF-16"]
+note = "Appendix B says 10 added; text says constant links"
+[[factor.level]]
+name = "rewire_constant_links"
+status = "ready"
+[[factor.level]]
+name = "add_shortcuts"
+status = "engine"
+
+[[factor]]
+id = "lf.ties"
+paper = "lazer-friedman-2007"
+claims = ["F1", "F2"]
+class = "stress"
+sources = ["A:F-O2", "B:O-LF-2"]
+note = "exact ties need equal scores with different strings: essentially never"
+[[factor.level]]
+name = "random"
+status = "ready"
+[[factor.level]]
+name = "lowest_index"
+status = "ready"
+
+[[factor]]
+id = "lf.isolated_test"
+paper = "lazer-friedman-2007"
+claims = ["F2"]
+class = "stress"
+sources = ["B:O-LF-17"]
+[[factor.level]]
+name = "whole_graph_disconnect"
+status = "unaudited"
+[[factor.level]]
+name = "isolated_node"
+status = "unaudited"
+
+[[factor]]
+id = "lf.base"
+paper = "lazer-friedman-2007"
+claims = ["F1", "F2"]
+class = "fixed"
+sources = ["B:O-LF-12"]
+[[factor.level]]
+name = "n20_k5_100_actors_two_exclusive_stages"
+status = "ready"
+
+[[factor]]
+id = "lf.score"
+paper = "lazer-friedman-2007"
+claims = ["F1", "F2"]
+class = "analysis"
+sources = ["A:F-O5", "B:O-LF-6"]
+[[factor.level]]
+name = "r"
+status = "analysis"
+[[factor.level]]
+name = "r8"
+status = "analysis"
+
+[[factor]]
+id = "lf.time_indexing"
+paper = "lazer-friedman-2007"
+claims = ["F1", "F2"]
+class = "analysis"
+sources = ["A:F-O6", "B:O-LF-10"]
+[[factor.level]]
+name = "state_after_t_rounds"
+status = "analysis"
+[[factor.level]]
+name = "state_at_round_t"
+status = "analysis"
+
+[[factor]]
+id = "lf.converged_runs"
+paper = "lazer-friedman-2007"
+claims = ["F1", "F2"]
+class = "analysis"
+sources = ["A:F-O7", "B:O-LF-9"]
+[[factor.level]]
+name = "carry_last_value"
+status = "analysis"
+[[factor.level]]
+name = "drop"
+status = "analysis"
+
+[[factor]]
+id = "lf.network_realisation"
+paper = "lazer-friedman-2007"
+claims = ["F1", "F2"]
+class = "analysis"
+sources = ["A:F-O10", "B:O-LF-13"]
+[[factor.level]]
+name = "fresh_per_space"
+status = "analysis"
+[[factor.level]]
+name = "fixed"
+status = "analysis"
