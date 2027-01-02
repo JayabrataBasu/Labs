@@ -1,0 +1,19 @@
+# Firm world for follow-the-leader imitation with copying errors (Rivkin 2000, heuristic B), DR-031 engine.
+# 101 firms on one landscape: firm 0..100; the benchmark is the fittest firm at tick 1 (declared: NOT Rivkin's best-of-100-hill-climbs).
+# Every open choice is a parameter or declared in python/evolab/engines/firm/mechanisms/imitation.py and docs/engines/firm-imitation.md.
+engine = "firm"
+seed = 1
+
+[world]
+firms = 101
+n = 12
+k = 3
+neighbours = "random"
+shared = 12
+enumerate_optima = false
+
+[[rules]]
+id = "imitation.rivkin_error"
+version = 1
+stream = 1
+params = { theta_ppm = 900000, j = 12, benchmark = -1, at_tick = 1, repeat_every = 0, failure = "complement", accept = "always" }

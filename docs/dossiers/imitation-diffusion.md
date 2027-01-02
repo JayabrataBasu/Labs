@@ -148,3 +148,7 @@ Three biggest uncertainties:
 
 ## 11. Corrections after reading the papers (2027-01-02; see specs/ and the second-pass review)
 - Reverses section 10: "dislodging" IS in the Csaszar & Siggelkow abstract. Rivkin 2000 (error model theta, J decisions) and Csaszar & Siggelkow 2010 (exact copy of beta practices from the best of M = 5 firms when stuck, no accept test, never reverted) are now read: specs/imitation-group.md. That rule is the opposite of Lazer & Friedman copy-and-revert: two mechanisms. None of the three papers models competition. Lazer & Friedman text is not in literature/.
+
+## 12. Lazer & Friedman text now in literature/ (2027-01-02)
+- Read from the paper itself (31 quotes machine-checked in docs/engines/firm-imitation.md): two exclusive stages (copy the strictly best connected actor, else ONE random bit flip kept only if better); copying error e replaces each differing bit with probability 1-e and reverts if the mixed state is inferior; velocity is the probability of looking; networks linear, complete, random(p), small-world; NK with K other randomly chosen bits per bit, N=20, K=5, 100 actors, 1000 spaces, run to convergence. Left open by the paper and declared in the engine: synchrony, tie rule, behaviour when not looking, rewiring procedure.
+- Not reproduced in our exploratory run (N=12, K=4, 30 spaces): long-run gain from e on the linear network.

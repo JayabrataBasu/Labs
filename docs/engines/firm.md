@@ -11,7 +11,7 @@ Firms are strings of N binary decisions on an NK landscape. Mechanisms are rules
 | Local search | Neighbourhood = one-decision variants; adopt "the first superior form that it discovers", not the steepest (Levinthal s2.1) | First improvement. **Declared:** examination order is a keyed random permutation redrawn each tick; "superior" = strictly greater; at most one move per tick |
 | Long jump | Each period draw a new form, all N decisions anew at random; adopt if superior (s2.1) | Same, with `probability_ppm` (1000000 = every tick, the paper's baseline); strict improvement |
 | Order within a period | "Local and distant search" (s2.3); which first is not given | Rules apply in the **listed order**: this is a parameter of the config, not hidden |
-| Survival and births | Survival depends on fitness relative to the maximum; births copy or randomize by genetic load (s2.2); formula for survival **not given** | **Not built in v0.** Adaptation only (the paper's Fig 1 and 3 setting) |
+| Survival and births | Survival depends on fitness relative to the maximum; births copy or randomize by genetic load (s2.2); formula for survival **not given** | **Built** as `selection.*` mechanisms (`docs/engines/firm-selection.md`); survival formula is a declared choice with linear, squared and threshold variants. |
 | Competition | None in Levinthal, Rivkin 2000, Csaszar-Siggelkow 2010 | None |
 
 ## Randomness
@@ -74,6 +74,13 @@ Exploratory, not registered (`experiments/firm-aspiration-explore.toml`; 50 firm
 | 1 | 0 | .684 | 1968 | 41.7 |
 
 Reading, narrowly. On a static landscape a firm with only historical aspiration stops as soon as its first move succeeds, because L trails P from below and never overtakes it (satisficing). That is a consequence of the declared rule, not a finding about firms. Social aspiration keeps below-average firms searching, so most of the performance is recovered with about 35-40% of the attempts of always searching; this is also close to by construction (roughly half the firms are below the mean at any time). The paper-level claims (search rises below aspiration, the kink, the response to slack) are not tested, since there are no shocks, no slack and no competition in this world.
+
+## Later additions and corrections (2027-01-02)
+- More mechanisms, each with its own doc: survival and births (`docs/engines/firm-selection.md`), Rivkin error-model imitation and Lazer & Friedman network imitation (`docs/engines/firm-imitation.md`; its 31 quotes are machine-checked), and the separate `march` engine (`docs/engines/march.md`). The sensitivity study of declared choices is `docs/engines/firm-sensitivity.md`.
+- The cognitive rule's state hash now includes per-firm search-mode flags (added for selection); forms are unchanged and five pinned `cog_*` hashes in `python/tests/test_firm_sensitivity.py` were re-pinned for that reason.
+- From the sensitivity study (200 paired seeds, one agent's report, not re-run by me): the aspiration result above depends on the declared initial aspiration. With the best initial performance as start, purely historical aspiration reaches .661, not .571, and the social-minus-historical gap falls from .116 to .026; so "historical-only firms stop after their first success" is a consequence of that declared choice, not of the sources.
+- Csaszar & Siggelkow: the paper says the recipient "will randomly select" the practices it copies, so the random subset is source-fixed. The study's alternative (lowest-indexed practices) removes the beta benefit at K=8, which shows the mechanism needs a diverse random choice; it is not a free parameter of our reading.
+- Random versus successive neighbours, event order (jump first or local first), start-of-tick versus sequential template and all tie rules at 16-bit resolution made no detectable difference to the headline outputs.
 
 ## What this version does not show
 It reproduces the **qualitative** Levinthal pattern (single peak at K=0; more distinct forms at higher K; long jumps lift fitness) in an exploratory 10-seed run (`experiments/firm-levinthal-explore.toml`, not registered). It does not reproduce his published figure values; I have not compared curves. Survival, births, noise, and changing environments are not built.

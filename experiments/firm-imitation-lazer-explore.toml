@@ -1,0 +1,28 @@
+# EXPLORATORY (DR-031): Lazer & Friedman (2007) Fig 4 and Fig 11 direction at reduced scale (N = 12, K = 4, 100 actors, 30 spaces; the
+# paper: N = 20, K = 5, 100 actors, 1000 spaces). Not registered; no inference. Paired by seed: the same landscape and starting
+# population in every cell. The per-tick means are read from each run's series.csv (ticks 1..150), see docs/engines/firm-imitation.md.
+name = "firm-imitation-lazer-explore"
+engine = "firm"
+base_config = "../configs/firm-imitation-lazer.toml"
+ticks = 150
+series_every = 1
+threads = 1
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+primary_outcome = "fitness_total"
+aim = "Is the totally connected network ahead early and behind late, and does copying error trade short-run for long-run performance?"
+estimand = "Mean over seeds of fitness_total / (firms * global_fitness) at each tick, per network and error rate."
+analysis_plan = "Exploratory: no inference."
+
+[[arms]]
+name = "run"
+transforms = []
+
+[[sweeps]]
+name = "graph"
+paths = ["rules.1.params.graph"]
+values = ["linear", "complete"]
+
+[[sweeps]]
+name = "error"
+paths = ["rules.1.params.error_ppm"]
+values = [0, 200000, 500000]

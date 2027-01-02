@@ -1,0 +1,22 @@
+# EXPLORATORY (DR-031): NULL MODEL for firm-selection-explore: same world, deaths independent of fitness at the observed mean rate (51494 ppm).
+# Tells how far the share of joint firms moves by drift alone in 90 firms over 50 periods. Not registered.
+name = "firm-selection-neutral-explore"
+engine = "firm"
+base_config = "../configs/firm-selection-neutral.toml"
+ticks = 50
+series_every = 5
+threads = 1
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+primary_outcome = "joint_firms"
+aim = "Does the number of joint (cognitive) firms among 90 rise above its starting 45 under mortality 1 - F/Fmax, and does it rise less when the cognitive choice is random?"
+estimand = "Mean and distribution over seeds of the number of joint firms (of 90) at ticks 5 ... 50."
+analysis_plan = "Exploratory: no inference."
+
+[[arms]]
+name = "run"
+transforms = []
+
+[[sweeps]]
+name = "choice"
+paths = ["rules.4.params.choice"]
+values = ["argmax", "random"]

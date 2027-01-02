@@ -171,18 +171,25 @@ class CognitiveExperiential:
             if source != f:
                 engine.forms[f] = engine.forms[source]
         self.done_cognition = [False] * firms
+        self.joint = [f < self.joint_firms for f in range(firms)]     # a firm's search mode; selection rules may copy it from a survivor
 
     def state_bytes(self, engine):
-        return b"".join(r.to_bytes(4, "little") + t.to_bytes(4, "little") for r, t in zip(self.rep, self.tried)) + bytes(int(x) for x in self.done_cognition)
+        return (b"".join(r.to_bytes(4, "little") + t.to_bytes(4, "little") for r, t in zip(self.rep, self.tried)) + bytes(int(x) for x in self.done_cognition)
+                + bytes(int(x) for x in self.joint))
+
+    def copy_firm(self, engine, src, dst):
+        """Selection hook: `dst` becomes a full copy of `src` (representation, search mode, trial memory, whether it has done its cognitive choice)."""
+        self.rep[dst], self.tried[dst] = self.rep[src], self.tried[src]
+        self.done_cognition[dst], self.joint[dst] = self.done_cognition[src], self.joint[src]
 
     def is_joint(self, firm):
-        return firm < self.joint_firms
+        return self.joint[firm]
 
     def columns(self, engine):
         """Outcomes per search mode, and the landscape's bounds so that performance can be scaled in analysis."""
         fits = [engine.fitness(f, b) for f, b in enumerate(engine.forms)]
-        return {"joint_firms": self.joint_firms, "joint_fitness_total": sum(fits[: self.joint_firms]),
-                "experiential_fitness_total": sum(fits[self.joint_firms:]), "landscape_min": min(self.values), "landscape_max": max(self.values)}
+        return {"joint_firms": sum(self.joint), "joint_fitness_total": sum(x for x, j in zip(fits, self.joint) if j),
+                "experiential_fitness_total": sum(x for x, j in zip(fits, self.joint) if not j), "landscape_min": min(self.values), "landscape_max": max(self.values)}
 
     def allowed(self, firm):
         if self.is_joint(firm) and self.constrained:
@@ -273,6 +280,13 @@ class Aspiration:
     def columns(self, engine):
         return {"aspiration_total_ppm": sum(self.level), "searches": self.searches, "below_aspiration": self.below_count}
 
+    def copy_firm(self, engine, src, dst):
+        self.level[dst] = self.level[src]
+
+    def reset_firm(self, engine, firm):
+        """Selection hook for a newborn with a random form: aspiration starts at its own performance, as at tick 0."""
+        self.level[firm] = engine.fitness(firm, engine.forms[firm]) * self.ONE
+
     def apply(self, engine, firm, tick):
         ONE, firms = self.ONE, len(engine.forms)
         bits = engine.forms[firm]
@@ -299,3 +313,16 @@ class Aspiration:
 
 
 REGISTRY = {cls.id: cls for cls in (LocalSearch, LongJump, LocalThenImitate, CognitiveExperiential, Aspiration)}
+
+# Further mechanisms live one per module in the `mechanisms` package; each module defines RULES = (class, ...). A module that
+# fails to import stops the engine: nothing is skipped silently.
+import importlib
+import pkgutil
+
+from . import mechanisms as _mechanisms
+
+for _info in pkgutil.iter_modules(_mechanisms.__path__):
+    for _cls in importlib.import_module(f"{_mechanisms.__name__}.{_info.name}").RULES:
+        if _cls.id in REGISTRY:
+            raise ValueError(f"rule id {_cls.id!r} is defined twice")
+        REGISTRY[_cls.id] = _cls

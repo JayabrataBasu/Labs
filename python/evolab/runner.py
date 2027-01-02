@@ -25,12 +25,15 @@ def lab_binary():
     raise FileNotFoundError("lab binary not found: run `cargo build --release` or set LAB_BIN")
 
 
+PYTHON_ENGINES = sorted(p.name for p in (Path(__file__).resolve().parent / "engines").iterdir() if (p / "__main__.py").is_file())
+
+
 def engine_command(engine):
     """The command prefix of an engine: the Rust binary for `cell`, this package's Python module for `firm` (DR-031)."""
     if engine == "cell":
         return [lab_binary()]
-    if engine == "firm":
-        return [sys.executable, "-m", "evolab.engines.firm"]
+    if engine in PYTHON_ENGINES:
+        return [sys.executable, "-m", f"evolab.engines.{engine}"]
     raise ValueError(f"unknown engine {engine!r}")
 
 

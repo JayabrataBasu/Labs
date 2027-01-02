@@ -1,0 +1,11 @@
+# Design record for docs/engines/firm-sensitivity.md. EXPLORATORY sensitivity analysis of DECLARED choices; not a registered experiment.
+# Run with scripts/sensitivity_firm.py (direct Engine use, scratch variant rules "sens.*"; production rule classes unchanged).
+name = "firm-sensitivity"
+first_seed = 101
+seeds = 200                    # seeds 101 .. 300; every cell of a study uses the same seeds (paired)
+bootstrap = "percentile, 4000 resamples of seeds, random.Random(12345), 95%"
+studies = ["landscape", "local", "jump", "imitate", "cognitive", "aspiration", "res_local", "res_imitate"]
+# each study: python3 scripts/sensitivity_firm.py run <study> --seeds 200 --first-seed 101 --out <file>.json
+#             python3 scripts/sensitivity_firm.py report <study> <file>.json
+# world sizes: landscape/local/jump N=10, 50 firms, T=50, K in {2,5,8}/{2,5}; imitate N=10, 5 firms, T=100, K in {2,8}, beta in {0,2,5}, nondiscriminant, S=N;
+#              cognitive N=10, N1=3, 20 joint + 20 experiential clones, T=50, K in {3,7}; aspiration N=10, K=5, 50 firms, T=100, memory 0.8.

@@ -1,0 +1,33 @@
+# EXPLORATORY (DR-031): direction of Rivkin (2000) Table 6 in the firm engine. Not registered; no inference.
+# One jump at tick 1 of 100 imitators toward the fittest of 101 random starting firms (NOT a local peak as in the paper), J = N.
+# Compared: theta = 1 (control, every imitator must match) vs 0.9. Declared choices: docs/engines/firm-imitation.md.
+name = "firm-imitation-rivkin-explore"
+engine = "firm"
+base_config = "../configs/firm-imitation-rivkin.toml"
+ticks = 1
+series_every = 1
+threads = 1
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+primary_outcome = "rivkin_matches"
+aim = "Does the share of imitators matching the benchmark fall with N (theta^N) and not with K, while the fitness shortfall of imitators rises with K?"
+estimand = "Mean over seeds of rivkin_matches / 100 and of the imitators' mean fitness shortfall against the benchmark, per (N, K, theta) cell."
+analysis_plan = "Exploratory: no inference."
+
+[[arms]]
+name = "run"
+transforms = []
+
+[[sweeps]]
+name = "n"
+paths = ["world.n", "world.shared", "rules.1.params.j"]
+values = [8, 12, 24]
+
+[[sweeps]]
+name = "k"
+paths = ["world.k"]
+values = [0, 3, 7]
+
+[[sweeps]]
+name = "theta"
+paths = ["rules.1.params.theta_ppm"]
+values = [1000000, 900000]

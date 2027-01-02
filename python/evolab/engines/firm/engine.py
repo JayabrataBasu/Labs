@@ -66,6 +66,7 @@ class Engine:
         self.forms = [initial_form(self.seed, i, w["n"]) for i in range(w["firms"])]
         self.before = list(self.forms)                 # forms at the start of the rule now running (for rules that look at other firms)
         self.wants_imitation = [False] * w["firms"]
+        self.alive = [True] * w["firms"]               # False only between a death and a birth inside one tick (selection rules); rules skip dead firms
         self.rules = [REGISTRY[r["id"]](r["stream"], r["params"]) for r in cfg["rules"]]
         for rule in self.rules:
             rule.check(self)
@@ -82,12 +83,22 @@ class Engine:
         low, high = self.landscapes[firm].bounds()
         return 0 if high == low else (self.fitness(firm, bits) - low) * 1_000_000 // (high - low)
 
-    def step(self):
+    def step(self, order=None):
+        """One tick: every rule's optional `begin_tick` hook, then each rule over the living firms (ascending index, or `order`, which
+        exists so that tests can show the outcome does not depend on it), then every rule's optional `end_tick` hook."""
         self.tick += 1
+        firms = range(len(self.forms)) if order is None else order
+        for rule in self.rules:
+            if hasattr(rule, "begin_tick"):
+                rule.begin_tick(self, self.tick)
         for rule in self.rules:
             self.before = list(self.forms)
-            for firm in range(len(self.forms)):
-                rule.apply(self, firm, self.tick)
+            for firm in firms:
+                if self.alive[firm]:
+                    rule.apply(self, firm, self.tick)
+        for rule in self.rules:
+            if hasattr(rule, "end_tick"):
+                rule.end_tick(self, self.tick)
 
     def is_local_optimum(self, bits, firm=0):
         here = self.fitness(firm, bits)

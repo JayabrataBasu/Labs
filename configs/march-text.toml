@@ -1,0 +1,22 @@
+# March (1991) mutual-learning world with none of the three program features of Chanda & Miller (2019) (the text-as-written model): proportion-correct knowledge, zero beliefs abstain,
+# one-step belief updating. m = 30, n = 50, p1 = 0.1, p2 = 0.5, closed system. Declared choices: docs/engines/march.md.
+engine = "march"
+seed = 1
+
+[world]
+m = 30
+n = 50
+p1_slow_ppm = 100000
+p1_fast_ppm = 900000
+fast_count = 0
+p2_ppm = 500000
+p3_ppm = 0
+p4_ppm = 0
+
+[variant]
+knowledge_measure = "count"
+zero_votes = "abstain"
+member_update = "one_step"
+k_when_code_zero = "margin"
+env_timing = "end"
+zero_score = "stored"

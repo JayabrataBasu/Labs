@@ -1,0 +1,22 @@
+# March (1991) mutual-learning world with all three program features of Chanda & Miller (2019): net-correct knowledge, random +-1 votes for
+# zero beliefs of superior members, two-step belief updating; zero_score = "randomized" is a fitted, declared choice (docs/engines/march.md). m = 30, n = 50, p1 = 0.1, p2 = 0.5, closed system.
+engine = "march"
+seed = 1
+
+[world]
+m = 30
+n = 50
+p1_slow_ppm = 100000
+p1_fast_ppm = 900000
+fast_count = 0
+p2_ppm = 500000
+p3_ppm = 0
+p4_ppm = 0
+
+[variant]
+knowledge_measure = "net"
+zero_votes = "random"
+member_update = "two_step"
+k_when_code_zero = "margin"
+env_timing = "end"
+zero_score = "randomized"

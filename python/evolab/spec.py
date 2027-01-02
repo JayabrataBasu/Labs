@@ -86,6 +86,11 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _python_engines():
+    """Engines that are Python packages under evolab/engines with a __main__ (DR-031 engine contract)."""
+    return sorted(p.name for p in (Path(__file__).resolve().parent / "engines").iterdir() if (p / "__main__.py").is_file())
+
+
 def load(spec_path):
     spec_path = Path(spec_path)
     text = spec_path.read_text()
@@ -102,8 +107,8 @@ def load(spec_path):
     if len(set(names)) != len(names):
         raise ValueError("arm names must be unique")
     engine = spec.get("engine", "cell")
-    if engine not in ("cell", "firm"):
-        raise ValueError(f"engine must be 'cell' or 'firm', not {engine!r}")
+    if engine not in ("cell", *_python_engines()):
+        raise ValueError(f"engine must be one of {['cell', *_python_engines()]}, not {engine!r}")
     if engine != "cell" and ("observe" in spec or "resilience" in spec):
         raise ValueError(f"[observe] and [resilience] are measures of the cell engine; the {engine} engine does not support them")
     registered.check(spec)

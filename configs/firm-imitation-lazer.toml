@@ -1,0 +1,19 @@
+# Firm world for copy-the-best-visible-else-flip-one-bit (Lazer & Friedman 2007), DR-031 engine. Scaled down from the paper's
+# N = 20, K = 5, 100 actors so that the global optimum can be enumerated quickly; K partners random per bit as in the paper.
+# Unstated details are declared in python/evolab/engines/firm/mechanisms/imitation.py and docs/engines/firm-imitation.md.
+engine = "firm"
+seed = 1
+
+[world]
+firms = 100
+n = 12
+k = 4
+neighbours = "random"
+shared = 12
+enumerate_optima = true
+
+[[rules]]
+id = "imitation.copy_best_or_flip"
+version = 1
+stream = 1
+params = { graph = "complete", radius = 0, edge_ppm = 0, rewirings = 0, error_ppm = 0, velocity_ppm = 1000000, not_looking = "search" }

@@ -1,0 +1,27 @@
+# EXPLORATORY (DR-031): March (1991) Figure 1 levels. Equilibrium = tick 250 (Chanda & Miller's horizon). Base config configs/march-text.toml
+# (all three program features with the randomized-score choice | none of them). 30 runs per point (March 80, Chanda & Miller 10,000). Not registered; no inference.
+name = "march-levels-text-explore"
+engine = "march"
+base_config = "../configs/march-text.toml"
+ticks = 250
+series_every = 250
+threads = 1
+seeds = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]
+primary_outcome = "code_net"
+aim = "Mean code knowledge at period 250 for p1 = 0.1, 0.5, 0.9 and p2 = 0.1, 0.5, 0.9, to compare with March Figure 1 and Chanda & Miller Figures 1 and 5."
+estimand = "Mean over seeds of code_net / 30 (net measure) and code_correct / 30 (proportion correct), per (p1, p2)."
+analysis_plan = "Exploratory: means only, no inference."
+
+[[arms]]
+name = "march"
+transforms = []
+
+[[sweeps]]
+name = "p1"
+paths = ["world.p1_slow_ppm"]
+values = [100000, 500000, 900000]
+
+[[sweeps]]
+name = "p2"
+paths = ["world.p2_ppm"]
+values = [100000, 500000, 900000]

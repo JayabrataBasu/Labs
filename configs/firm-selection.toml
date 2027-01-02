@@ -1,0 +1,26 @@
+# Firm world for cognitive vs experiential search under selection (DR-031). Gavetti & Levinthal 2000, Fig 8 setting: N = 10, K = 3,
+# N1 = 3, 90 organizations, 45 joint (cognitive then experiential) and 45 experiential clones. After the search rule, each firm dies with
+# probability 1 - F/Fmax and the dead are replaced by copies (form, representation, search mode, memory) of a random survivor.
+# Choices the paper leaves open: python/evolab/engines/firm/mechanisms/selection.py and docs/engines/firm-selection.md.
+engine = "firm"
+seed = 1
+
+[world]
+firms = 90
+n = 10
+k = 3
+neighbours = "successive"
+shared = 10
+enumerate_optima = false
+
+[[rules]]
+id = "search.cognitive_experiential"
+version = 1
+stream = 4
+params = { n1 = 3, joint_firms = 45, clones = 1, constrained = 1, choice = "argmax", extra_first_trials = 0 }
+
+[[rules]]
+id = "selection.mortality_replacement"
+version = 1
+stream = 7
+params = {}

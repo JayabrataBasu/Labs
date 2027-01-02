@@ -1,0 +1,25 @@
+# Null model for configs/firm-selection.toml: the same world and search, but deaths do not depend on fitness (death_ppm per firm per
+# tick, set to 51494 = the observed mean death rate per firm per tick of configs/firm-selection.toml over seeds 1-40, 50 ticks, see docs/engines/firm-selection.md) and the dead are replaced by
+# copies of a random survivor. Separates drift from selection.
+engine = "firm"
+seed = 1
+
+[world]
+firms = 90
+n = 10
+k = 3
+neighbours = "successive"
+shared = 10
+enumerate_optima = false
+
+[[rules]]
+id = "search.cognitive_experiential"
+version = 1
+stream = 4
+params = { n1 = 3, joint_firms = 45, clones = 1, constrained = 1, choice = "argmax", extra_first_trials = 0 }
+
+[[rules]]
+id = "selection.neutral_replacement"
+version = 1
+stream = 7
+params = { death_ppm = 51494 }
